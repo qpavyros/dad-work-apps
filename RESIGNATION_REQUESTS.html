@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام طلبات الاستقالة</title>
+    <meta name="theme-color" content="#1a73e8">
+    <style>
+        * { box-sizing: border-box; font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; }
+        html, body { width: 100%; overflow-x: hidden; }
+        body { margin: 0; background: #f5f7fb; color: #222; }
+        .container { width: 100%; max-width: 760px; margin: 16px auto; padding: 12px; }
+        .card { background: #fff; border-radius: 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.08); padding: 18px; margin-bottom: 14px; }
+        .hidden-config { display: none; }
+        h1, h2 { margin: 0 0 12px 0; }
+        h1 { font-size: 24px; color: #1a73e8; }
+        h2 { font-size: 18px; color: #333; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .form-group { margin-bottom: 10px; }
+        label { display: block; font-weight: 600; margin-bottom: 6px; }
+        input, textarea, select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #d0d7e2;
+            border-radius: 8px;
+            font-size: 15px;
+            background: #fff;
+            min-height: 44px;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+        textarea { min-height: 110px; resize: vertical; }
+        .btn {
+            border: 0;
+            border-radius: 8px;
+            padding: 11px 14px;
+            font-size: 15px;
+            cursor: pointer;
+            font-weight: 700;
+        }
+        .btn-primary { background: #1a73e8; color: #fff; width: 100%; }
+        .btn-secondary { background: #eef3ff; color: #1a73e8; width: 100%; margin-top: 8px; }
+        .hint { color: #5f6368; font-size: 13px; margin-top: 4px; }
+        .status { margin-top: 12px; padding: 10px; border-radius: 8px; display: none; white-space: pre-wrap; }
+        .ok { background: #e7f7ec; color: #0f7a33; border: 1px solid #b7e4c7; }
+        .err { background: #fdecec; color: #b3261e; border: 1px solid #f6c0c0; }
+        @media (max-width: 768px) {
+            .grid { grid-template-columns: 1fr; }
+            .container { margin: 8px auto; padding: 10px; }
+            .card { padding: 14px; border-radius: 10px; }
+            h1 { font-size: 21px; }
+            h2 { font-size: 17px; }
+            .btn { min-height: 46px; }
+        }
+    </style>
+</head>
+<body>
+    <a href="index.html" onclick="if(window.parent && window.parent.closeApp){window.parent.closeApp(); return false;}" style="position:fixed;bottom:22px;left:22px;opacity:.9;background-color:#2196F3;color:#fff;width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;text-decoration:none;box-shadow:0 4px 10px rgba(0,0,0,.25);z-index:9999;font-size:24px;" aria-label="العودة للرئيسية">🏠</a>
+    <div class="container">
+        <div class="card">
+            <h1>📄 نظام طلبات الاستقالة</h1>
+            <div class="hint">هذه النسخة مخصصة لإصدار طلبات الاستقالة فقط.</div>
+        </div>
+
+        <div class="card hidden-config">
+            <h2>⚙️ إعدادات الربط</h2>
+            <div class="form-group">
+                <label for="createUrl">رابط Google Apps Script (Web App URL)</label>
+                <input type="text" id="createUrl" value="https://script.google.com/macros/s/AKfycbwPQr8MbTojfczLzFaPfqLOjsDkKuyyBTnxid9Aq4q23qgmboMYV1cf8l5gzKsSzEOZ/exec" placeholder="https://script.google.com/macros/s/.../exec">
+                <div class="hint">هذا الرابط مطلوب لإنشاء الملف داخل Google Docs/Drive.</div>
+            </div>
+            <div class="grid">
+                <div class="form-group">
+                    <label for="templateId">Template ID</label>
+                    <input type="text" id="templateId" value="1S7HlP-GWJTv9yMhURYtSlouoxzIPSE6shvLlK_7in44">
+                </div>
+                <div class="form-group">
+                    <label for="folderId">Folder ID</label>
+                    <input type="text" id="folderId" value="1EHs4qYW6qPY5hxF5EL3daHgC0E0qx8zK">
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>📝 نموذج طلب الاستقالة</h2>
+            <div class="grid">
+                <div class="form-group">
+                    <label for="fullName">الاسم واللقب</label>
+                    <input type="text" id="fullName">
+                </div>
+                <div class="form-group">
+                    <label for="phoneNumber">رقم الهاتف</label>
+                    <input type="text" id="phoneNumber">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="managerName">إلى السيد</label>
+                <input type="text" id="managerName">
+            </div>
+
+            <div class="grid">
+                <div class="form-group">
+                    <label for="includeJobTitle">ذكر المسمى الوظيفي في نص الطلب</label>
+                    <select id="includeJobTitle" onchange="toggleJobTitleInput()">
+                        <option value="yes">نعم</option>
+                        <option value="no">لا</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="jobTitle">المسمى الوظيفي</label>
+                    <input type="text" id="jobTitle">
+                </div>
+                <div class="form-group">
+                    <label for="lastWorkingDay">تاريخ آخر يوم عمل</label>
+                    <input type="date" id="lastWorkingDay">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="requestDate">التاريخ</label>
+                <input type="date" id="requestDate">
+            </div>
+
+            <div class="form-group">
+                <label for="additionalNote">ملاحظات إضافية (اختياري)</label>
+                <textarea id="additionalNote" placeholder="أي ملاحظة تريد إضافتها داخل الطلب..."></textarea>
+            </div>
+
+            <button id="submitBtn" class="btn btn-primary" onclick="generateResignationDoc()">✨ إنشاء طلب الاستقالة</button>
+            <div id="statusMsg" class="status"></div>
+        </div>
+    </div>
+
+    <script>
+        function toggleJobTitleInput() {
+            const include = document.getElementById("includeJobTitle").value === "yes";
+            const input = document.getElementById("jobTitle");
+            input.disabled = !include;
+            if (!include) input.value = "";
+        }
+
+        function withFallback(value) {
+            const v = (value || "").trim();
+            return v || "....................";
+        }
+
+        function normalizeDate(inputDate) {
+            if (!inputDate) return "";
+            const parts = inputDate.split("-");
+            if (parts.length !== 3) return inputDate;
+            return `${parts[2]}/${parts[1]}/${parts[0]}`;
+        }
+
+        function showStatus(message, isError) {
+            const status = document.getElementById("statusMsg");
+            status.className = `status ${isError ? "err" : "ok"}`;
+            status.style.display = "block";
+            status.textContent = message;
+        }
+
+        function saveAndSharePdf(base64, fileBaseName) {
+            const safeName = (fileBaseName || "resignation_request").replace(/[^\w\u0600-\u06FF-]+/g, "_");
+            const fileName = `${safeName}.pdf`;
+            const byteCharacters = atob(base64);
+            const byteNumbers = new Array(byteCharacters.length);
+            for (let i = 0; i < byteCharacters.length; i++) {
+                byteNumbers[i] = byteCharacters.charCodeAt(i);
+            }
+            const byteArray = new Uint8Array(byteNumbers);
+            const file = new File([byteArray], fileName, { type: "application/pdf" });
+
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(file);
+            link.download = fileName;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            setTimeout(() => URL.revokeObjectURL(link.href), 3000);
+
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                navigator.share({
+                    files: [file],
+                    title: "طلب استقالة",
+                    text: "مشاركة طلب الاستقالة"
+                }).catch(() => {});
+            }
+        }
+
+        function buildPayload() {
+            const includeJobTitle = document.getElementById("includeJobTitle").value === "yes";
+            const jobTitle = document.getElementById("jobTitle").value.trim();
+            const payload = {
+                action: "create",
+                templateId: withFallback(document.getElementById("templateId").value),
+                folderId: withFallback(document.getElementById("folderId").value),
+
+                // حقول الطلب
+                fullName: withFallback(document.getElementById("fullName").value),
+                phoneNumber: withFallback(document.getElementById("phoneNumber").value),
+                managerName: withFallback(document.getElementById("managerName").value),
+                includeJobTitle: includeJobTitle ? "yes" : "no",
+                jobTitle: includeJobTitle ? withFallback(jobTitle) : "....................",
+                jobTitleClause: includeJobTitle
+                    ? `منصبي كـ ${withFallback(jobTitle)} في `
+                    : "",
+                lastWorkingDay: withFallback(normalizeDate(document.getElementById("lastWorkingDay").value)),
+                requestDate: withFallback(normalizeDate(document.getElementById("requestDate").value)),
+                additionalNote: withFallback(document.getElementById("additionalNote").value),
+
+                // مفاتيح إضافية لدعم أي Placeholder بديل بالقالب
+                employeeName: withFallback(document.getElementById("fullName").value),
+                employeePhone: withFallback(document.getElementById("phoneNumber").value),
+                toMr: withFallback(document.getElementById("managerName").value),
+                resignationJobTitle: includeJobTitle ? withFallback(jobTitle) : "....................",
+                lastDay: withFallback(normalizeDate(document.getElementById("lastWorkingDay").value)),
+                date: withFallback(normalizeDate(document.getElementById("requestDate").value))
+            };
+
+            return payload;
+        }
+
+        function validatePayload(payload, scriptUrl) {
+            if (!scriptUrl) return "يرجى إدخال رابط Google Apps Script أولاً.";
+            return "";
+        }
+
+        async function generateResignationDoc() {
+            const btn = document.getElementById("submitBtn");
+            const scriptUrl = document.getElementById("createUrl").value.trim();
+            const payload = buildPayload();
+
+            const validationError = validatePayload(payload, scriptUrl);
+            if (validationError) {
+                showStatus(validationError, true);
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = "جاري الإنشاء... ⏳";
+            showStatus("جاري تجهيز الملف...", false);
+
+            try {
+                const response = await fetch(scriptUrl, {
+                    method: "POST",
+                    headers: { "Content-Type": "text/plain;charset=utf-8" },
+                    body: JSON.stringify(payload)
+                });
+
+                const result = await response.json();
+                if (result.status === "success") {
+                    if (result.pdfBase64) {
+                        saveAndSharePdf(result.pdfBase64, `طلب_استقالة_${payload.fullName}`);
+                        showStatus("✅ تم إنشاء طلب الاستقالة وتنزيل ملف PDF تلقائياً.", false);
+                    } else {
+                        showStatus("✅ تم إنشاء طلب الاستقالة بنجاح.", false);
+                    }
+                } else {
+                    showStatus(`❌ فشل إنشاء الطلب: ${result.message || "استجابة غير متوقعة."}`, true);
+                }
+            } catch (error) {
+                showStatus(`❌ خطأ في الاتصال: ${error.message}`, true);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "✨ إنشاء طلب الاستقالة";
+            }
+        }
+
+        toggleJobTitleInput();
+    </script>
+</body>
+</html>

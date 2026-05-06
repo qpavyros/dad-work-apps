@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>دليل إعدادات الآلة</title>
+    <!-- استدعاء Tailwind CSS للتصميم -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- خط Noto Sans Arabic لظهور النصوص العربية بشكل جميل -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Noto Sans Arabic', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-100">
+    <a href="index.html" onclick="if(window.parent && window.parent.closeApp){window.parent.closeApp(); return false;}" style="position:fixed;bottom:22px;left:22px;opacity:.9;background-color:#2196F3;color:#fff;width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;text-decoration:none;box-shadow:0 4px 10px rgba(0,0,0,.25);z-index:9999;font-size:24px;" aria-label="العودة للرئيسية">🏠</a>
+    <div id="root"></div>
+
+    <!-- استدعاء React و ReactDOM -->
+    <script type="module">
+        import React, { useState, useEffect } from 'https://esm.sh/react@18.2.0';
+        import ReactDOM from 'https://esm.sh/react-dom@18.2.0/client';
+        // استدعاء الأيقونات من Lucide
+        import { 
+            ChevronLeft, ChevronRight, Save, Search, List, Maximize, 
+            Settings, Info, CheckCircle, Pencil, X 
+        } from 'https://esm.sh/lucide-react@0.292.0';
+        import { initializeApp, getApp, getApps } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+        import { getFirestore, doc, setDoc, onSnapshot, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyD3Rl860kMpvjlWW7P0I90xjFzOTbITX1g",
+            authDomain: "attendance-app-51fac.firebaseapp.com",
+            projectId: "attendance-app-51fac",
+            storageBucket: "attendance-app-51fac.firebasestorage.app",
+            messagingSenderId: "387369047738",
+            appId: "1:387369047738:web:bbd6d461916518c8289483",
+            measurementId: "G-WTRSF77H3R"
+        };
+
+        function getMachineSettingsDb() {
+            const appName = 'machine-settings-viewer';
+            const app = getApps().some(existingApp => existingApp.name === appName)
+                ? getApp(appName)
+                : initializeApp(firebaseConfig, appName);
+            return getFirestore(app);
+        }
+
+        const machineSettingsDb = getMachineSettingsDb();
+        const machineSettingsCollection = 'machine_settings_slides';
+
+        const getCloudDocRef = (storageKey) => doc(machineSettingsDb, machineSettingsCollection, storageKey);
+
+        const saveStateToCloud = async (storageKey, savedItems, editsMap) => {
+            await setDoc(getCloudDocRef(storageKey), {
+                savedItems,
+                editsMap,
+                updatedAt: serverTimestamp(),
+            }, { merge: true });
+        };
+
+        // بيانات البرنامج الأول
+        const PROGRAM_1_DATA = [
+            { id: 1, en: "Password", ar: "كلمة المرور", val: "123#", btn: "" },
+            { id: 2, en: "Adjust Weigher", ar: "ضبط الميزان", val: "", btn: "+" },
+            { id: 3, en: "Jump Back to Main Menu", ar: "العودة للقائمة الرئيسية", val: "1", btn: "#" },
+            { id: 4, en: "Spout Number", ar: "رقم الفوهة / أنبوب التعبئة", val: "01", btn: "+" },
+            { id: 5, en: "Machine Const", ar: "ثوابت الآلة", val: "13", btn: "+" },
+            { id: 6, en: "Speed Coarse Feed", ar: "سرعة التغذية الخشنة (السريعة)", val: "00.2kg sec", btn: "+" },
+            { id: 7, en: "Speed Fine Feed", ar: "سرعة التغذية الدقيقة (البطيئة)", val: "00.3kg sec", btn: "+" },
+            { id: 8, en: "Tare", ar: "الوزن الفارغ (تصفير)", val: "2.4kg", btn: "+" },
+            { id: 9, en: "Empty Limit", ar: "حد الفراغ", val: "5.0kg", btn: "+" },
+            { id: 10, en: "Damping", ar: "التخميد (تقليل الاهتزاز)", val: "e/f2", btn: "+" },
+            { id: 11, en: "Damp Out Of", ar: "إيقاف التخميد / خروج التخميد", val: "e/f4", btn: "+" },
+            { id: 12, en: "Check Bag Until Empty", ar: "فحص الكيس حتى يفرغ", val: "-", btn: "+" },
+            { id: 13, en: "Bag OK Delay", ar: "تأخير تأكيد الكيس", val: "1.0 sec", btn: "+" },
+            { id: 14, en: "Regulating Factor", ar: "معامل التنظيم / التعديل", val: "050%", btn: "+" },
+            { id: 15, en: "Fast Empty Delay", ar: "تأخير التفريغ السريع", val: "0.0 min", btn: "+" },
+            { id: 16, en: "Fast Empty Duration", ar: "مدة التفريغ السريع", val: "0.0 min", btn: "+" },
+            { id: 17, en: "Max Filling Time", ar: "الحد الأقصى لوقت التعبئة", val: "1.1 min", btn: "+" },
+            { id: 18, en: "Max Fill Pause", ar: "الحد الأقصى لتوقف التعبئة", val: "05 min", btn: "+" },
+            { id: 19, en: "Tripping Saddle", ar: "قاعدة الارتكاز (السرج)", val: "on", btn: "+" },
+            { id: 20, en: "Suction Hood", ar: "غطاء الشفط / مروحة الشفط", val: "off", btn: "+" },
+            { id: 21, en: "Delay Suction Hood", ar: "تأخير الشفط", val: "1.0 sec", btn: "+" },
+            { id: 22, en: "Saddle Height", ar: "ارتفاع القاعدة (السرج)", val: "st upwise", btn: "+" },
+            { id: 23, en: "Saddle Tolerance", ar: "سماحية القاعدة / تفاوت الوزن", val: "5 pulses", btn: "+" },
+            { id: 24, en: "Check Weigher Right", ar: "فحص الميزان (يمين)", val: "-", btn: "+" },
+            { id: 25, en: "Bag Rejection Right", ar: "رفض الكيس (الجهة اليمنى)", val: "on", btn: "+" },
+            { id: 26, en: "Distance Right", ar: "المسافة (يمين)", val: "0080", btn: "+" },
+            { id: 27, en: "Check Weigher Left", ar: "فحص الميزان (الجهة اليسرى)", val: "off", btn: "+" },
+            { id: 28, en: "Bag Rejection Left", ar: "رفض الكيس (الجهة اليسرى)", val: "off", btn: "+" },
+            { id: 29, en: "Distance Left", ar: "المسافة (يسار)", val: "008", btn: "+" },
+            { id: 30, en: "Drop Off Control", ar: "التحكم بالإسقاط / التفريغ", val: "00N0 of spoot", btn: "+" },
+            { id: 31, en: "Bag Drop Off Control", ar: "التحكم بإسقاط الكيس", val: "00", btn: "+" },
+            { id: 32, en: "Network", ar: "الشبكة / الاتصال", val: "on #", btn: "+" },
+            { id: 33, en: "Language", ar: "اللغة", val: "english", btn: "+" },
+            { id: 34, en: "Jump Back to Main Menu", ar: "العودة للقائمة الرئيسية", val: "", btn: "+" },
+            { id: 35, en: "Adjust Weigher", ar: "ضبط الميزان", val: "", btn: "#" },
+            { id: 36, en: "Input Sorts", ar: "إدخال الأصناف / الأنواع", val: "", btn: "+" },
+            { id: 37, en: "Weigher", ar: "الميزان (تشغيل)", val: "on", btn: "+" },
+            { id: 38, en: "Spots / Spouts", ar: "نقاط / فوهات", val: "12     12.50k", btn: "#" },
+        ];
+
+        // بيانات البرنامج الثاني (مستخرجة من الصور)
+        const PROGRAM_2_DATA = [
+            { id: 1, en: "WEIGHER ON MEC 01", ar: "تشغيل الميزان MEC 01", val: "PROGRAM(E) 2", btn: "", note: "ملاحظة علوية: 125 H" },
+            { id: 2, en: "ADJUST WEIGHER", ar: "ضبط الميزان", val: "1 PROGRAME", btn: ">+", note: "" },
+            { id: 3, en: "INPUT SORTS", ar: "إدخال الأصناف", val: "2 PROGRAME", btn: ">+", note: "النص داخل إطار" },
+            { id: 4, en: "JUMP BACK TO MAIN MENUE", ar: "العودة إلى القائمة الرئيسية", val: "", btn: ">][", note: "" },
+            { id: 5, en: "SORT NOMBER", ar: "رقم الصنف", val: "(121 SELEC 12)", btn: ">+", note: "ملاحظة بالعربي: تابع رقم 12 / هامش: كل الأرقام على 14" },
+            { id: 6, en: "TARGET WEIGHT", ar: "الوزن المستهدف", val: "(W2 19,3 KG)", btn: ">+", note: "هامش: يتغير -> 24.3" },
+            { id: 7, en: "UNDER WEIGHT", ar: "نقص الوزن", val: "", btn: ">+", note: "" },
+            { id: 8, en: "OVER WEIGHT", ar: "زيادة الوزن", val: "19,8", btn: ">+", note: "هامش: يتغير -> 24.6" },
+            { id: 9, en: "COARSE CUT OFF", ar: "حد الإيقاف للتغذية الخشنة", val: "40,0 KG", btn: ">+", note: "" },
+            { id: 10, en: "CORRECTION +", ar: "تصحيح +", val: "0,0 KG", btn: ">+", note: "" },
+            { id: 11, en: "CORRECTION -", ar: "تصحيح -", val: "0,0 KG", btn: ">+", note: "ملاحظة هامشية: 19.3, 19.2, 19.8 على الرقم 30" },
+            { id: 12, en: "FINEFEED DURATION", ar: "مدة التغذية الدقيقة", val: "2,0 SEC.", btn: ">+", note: "" },
+            { id: 13, en: "DINAMIC LEAD ON", ar: "التقديم الديناميكي مفعّل", val: "", btn: ">+", note: "ملاحظة هامشية: 19.8, 19.2, 20 على الرقم 20" },
+            { id: 14, en: "STAT LEAD", ar: "التقديم الثابت", val: "0,0 KG", btn: ">+", note: "" },
+            { id: 15, en: "MOTORDELY", ar: "تأخير تشغيل المحرك", val: "0,2 SEC", btn: ">+", note: "" },
+            { id: 16, en: "SADLE HEIGHT", ar: "ارتفاع السرج", val: "000", btn: ">+", note: "" },
+            { id: 17, en: "SADLE HEIGHT RUN TO REFERENCE", ar: "إرجاع ارتفاع السرج إلى المرجع", val: "", btn: ">+", note: "" },
+            { id: 18, en: "SADDLE HEIGHT MANUAL ADJUST", ar: "ضبط ارتفاع السرج يدويًا", val: "", btn: ">+", note: "" },
+            { id: 19, en: "STAND STILL DURAT.", ar: "زمن الثبات قبل التعبئة", val: "0,2 SEC.", btn: ">+", note: "" },
+            { id: 20, en: "BLOW OUT DELAY", ar: "تأخير نفث الهواء", val: "0,5 SEC.", btn: ">+", note: "" },
+            { id: 21, en: "BLOW OUT TIME", ar: "زمن نفث الهواء", val: "0,0 SEC.", btn: ">+", note: "" },
+            { id: 22, en: "INFLATION TIME", ar: "زمن انتفاخ الكيس", val: "(0,0 SEC.)", btn: ">+", note: "القيمة داخل قوسين" },
+            { id: 23, en: "SPEED DURATION", ar: "مدة السرعة", val: "2,0 SEC.", btn: ">+", note: "" },
+            { id: 24, en: "SPEED RANGE", ar: "نطاق السرعة", val: "02,0 KG / SEC.", btn: ">+", note: "ملاحظة: S 12" },
+            { id: 25, en: "MINIMUM SPEED", ar: "الحد الأدنى للسرعة", val: "(0,0 KG) / SEC.", btn: ">+", note: "القيمة داخل قوسين" },
+            { id: 26, en: "SPEED DELAY", ar: "تأخير السرعة", val: "1,0 SEC.", btn: ">+", note: "" },
+            { id: 27, en: "DRIBBLE FEED", ar: "التغذية بالتنقيط", val: "REG ON", btn: ">+", note: "" },
+            { id: 28, en: "AERATION - LIMIT", ar: "حد التهوية", val: "(50,0 KG SEC.)", btn: ">+", note: "القيمة داخل قوسين" },
+            { id: 29, en: "FINE FEED AERATI", ar: "تهوية التغذية الدقيقة", val: "[غير واضح]", btn: ">+", note: "الكلمة والقيمة مقطوعة في التصوير" },
+            { id: 30, en: "ADD DOSING", ar: "جرعة إضافية", val: "OFF", btn: ">+", note: "" },
+            { id: 31, en: "BELT DIRECTION LEFT", ar: "اتجاه السير إلى اليسار", val: "S 12", btn: ">+", note: "سهم يشير لـ: > BELT DIRECTION LEFT S 12" },
+            { id: 32, en: "DISCHARGE DELAY", ar: "تأخير التفريغ", val: "(0,0 SEC.)", btn: ">+", note: "القيمة داخل قوسين" },
+            { id: 33, en: "DISHA OPERA. TAME", ar: "زمن تشغيل التفريغ", val: "(0,0 SEC)", btn: ">+", note: "سهم يشير لـ: يجب أن تكون 0" },
+            { id: 34, en: "DISCHARGE DURATI", ar: "مدة التفريغ", val: "(0,0 SEC)", btn: ">+", note: "سهم يشير لـ: يجب أن تكون 0" },
+            { id: 35, en: "BAD BAGS MANUAL DISCH", ar: "تفريغ يدوي للأكياس المرفوضة", val: "", btn: ">+", note: "" },
+            { id: 36, en: "TIP SADDLE DELLAY", ar: "تأخير إمالة السرج", val: "(00,0 KG)", btn: ">+", note: "القيمة داخل قوسين (وحدة KG مكتوبة بدلاً من SEC)" },
+            { id: 37, en: "BAG REQUEST RETA", ar: "زمن تثبيت طلب الكيس", val: "1,0 SEC.", btn: ">+", note: "" },
+            { id: 38, en: "CONTROL OUTPUT 1", ar: "خرج التحكم 1", val: "OFF", btn: ">+", note: "" },
+            { id: 39, en: "SPILLAGE REJECTO", ar: "رفض الانسكاب", val: "10,0 KG", btn: ">+", note: "" },
+            { id: 40, en: "SUCT NOZZLE DEL", ar: "تأخير فوهة الشفط", val: "0,0 SEC.", btn: ">+", note: "" },
+            { id: 41, en: "SUCT NOZZLE ON", ar: "تشغيل فوهة الشفط", val: "0,0 SEC.", btn: ">+", note: "" },
+            { id: 42, en: "SUCT NOZZLE OFF", ar: "إيقاف فوهة الشفط", val: "0,0 SEC.", btn: ">+", note: "" },
+            { id: 43, en: "TARING FREQUENCY", ar: "تكرار التصفير", val: "01", btn: ">+", note: "" },
+            { id: 44, en: "BAG LENGTH", ar: "طول الكيس", val: "(09)", btn: ">+", note: "القيمة داخل قوسين" },
+            { id: 45, en: "BAG DISTANCE", ar: "مسافة الأكياس", val: "05", btn: ">+", note: "" },
+            { id: 46, en: "OUVER WEIGHT", ar: "زيادة الوزن", val: "0,20 KG", btn: ">+", note: "يقصد OVER WEIGHT" },
+            { id: 47, en: "TENDENCY +", ar: "ميل التصحيح +", val: "0,10 KG", btn: ">+", note: "" },
+            { id: 48, en: "TENDENCY - ..", ar: "ميل التصحيح -", val: "0,15 KG", btn: ">+", note: "" },
+            { id: 49, en: "UNDER WEIGHT", ar: "نقص الوزن", val: "0,30 KG", btn: ">+", note: "متكرر (انظر البند 7)" },
+            { id: 50, en: "SORT ENABLED", ar: "تفعيل الصنف", val: "(ON)", btn: ">+", note: "القيمة داخل قوسين" },
+            { id: 51, en: "JUMP BACK TO MAIN MENUE <-", ar: "العودة إلى القائمة الرئيسية", val: "", btn: ">+", note: "متكرر (انظر البند 4)" },
+            { id: 52, en: "INPUT SORTS", ar: "إدخال الأصناف", val: "", btn: "> ][", note: "متكرر (انظر البند 3)" },
+            { id: 53, en: "WEIGHER ON", ar: "تشغيل الميزان", val: "", btn: "> +", note: "متكرر كإجراء" },
+            { id: 54, en: "", ar: "الرجوع إلى الإعداد الأصلي", val: "", btn: "> ][", note: "" },
+            { id: 55, en: "[غير واضح]", ar: "غير واضح", val: "SP 01 S 12 19,5 50 KG", btn: "", note: "نص بالأسفل: COMPARED ABS [غير واضح]" },
+        ];
+
+        function MachineSettingsViewer({ title, dataSource, storageKey, onBack }) {
+            const [data, setData] = useState(dataSource);
+            const [currentIndex, setCurrentIndex] = useState(0);
+            const [savedItems, setSavedItems] = useState([]);
+            const [viewMode, setViewMode] = useState('card');
+            const [searchTerm, setSearchTerm] = useState('');
+            const [filteredData, setFilteredData] = useState(dataSource);
+            const [editingItem, setEditingItem] = useState(null);
+            const [editsMap, setEditsMap] = useState({});
+            const [syncStatus, setSyncStatus] = useState('connecting');
+
+            const editsStorageKey = `${storageKey}_edits`;
+
+            const normalizeEditableItem = (item) => ({
+                en: item?.en || '',
+                ar: item?.ar || '',
+                val: item?.val || '',
+                btn: item?.btn || '',
+            });
+
+            const applyEdits = (items, editsSource) => items.map(item => {
+                const itemEdits = editsSource?.[item.id];
+                return itemEdits ? { ...item, ...itemEdits } : item;
+            });
+
+            useEffect(() => {
+                let isActive = true;
+                setSyncStatus('connecting');
+
+                let parsedSaved = [];
+                const savedRaw = localStorage.getItem(storageKey);
+                if (savedRaw) {
+                    try {
+                        const localSaved = JSON.parse(savedRaw);
+                        parsedSaved = Array.isArray(localSaved) ? localSaved : [];
+                    } catch (error) {
+                        parsedSaved = [];
+                    }
+                }
+
+                let parsedEdits = {};
+                const savedEditsRaw = localStorage.getItem(editsStorageKey);
+                if (savedEditsRaw) {
+                    try {
+                        const localEdits = JSON.parse(savedEditsRaw);
+                        parsedEdits = (localEdits && typeof localEdits === 'object') ? localEdits : {};
+                    } catch (error) {
+                        parsedEdits = {};
+                    }
+                }
+
+                setSavedItems(parsedSaved);
+                setEditsMap(parsedEdits);
+                const localData = applyEdits(dataSource, parsedEdits);
+                setData(localData);
+                setFilteredData(localData);
+                setCurrentIndex(0);
+                setSearchTerm('');
+                setEditingItem(null);
+
+                const unsubscribe = onSnapshot(
+                    getCloudDocRef(storageKey),
+                    async (docSnap) => {
+                        try {
+                            if (!isActive) {
+                                return;
+                            }
+
+                            if (!docSnap.exists()) {
+                                await saveStateToCloud(storageKey, parsedSaved, parsedEdits);
+                                if (isActive) {
+                                    setSyncStatus('synced');
+                                }
+                                return;
+                            }
+
+                            const cloudData = docSnap.data() || {};
+                            const cloudSaved = Array.isArray(cloudData.savedItems) ? cloudData.savedItems : parsedSaved;
+                            const cloudEdits = (cloudData.editsMap && typeof cloudData.editsMap === 'object') ? cloudData.editsMap : parsedEdits;
+
+                            if (!isActive) {
+                                return;
+                            }
+
+                            setSavedItems(cloudSaved);
+                            setEditsMap(cloudEdits);
+                            setData(applyEdits(dataSource, cloudEdits));
+                            localStorage.setItem(storageKey, JSON.stringify(cloudSaved));
+                            localStorage.setItem(editsStorageKey, JSON.stringify(cloudEdits));
+                            setSyncStatus('synced');
+                        } catch (error) {
+                            if (!isActive) {
+                                return;
+                            }
+                            setSyncStatus('error');
+                        }
+                    },
+                    () => {
+                        if (!isActive) {
+                            return;
+                        }
+                        setSyncStatus('error');
+                    }
+                );
+
+                return () => {
+                    isActive = false;
+                    unsubscribe();
+                };
+            }, [dataSource, storageKey, editsStorageKey]);
+
+            const persistState = (nextSavedItems, nextEditsMap) => {
+                localStorage.setItem(storageKey, JSON.stringify(nextSavedItems));
+                localStorage.setItem(editsStorageKey, JSON.stringify(nextEditsMap));
+                setSyncStatus('syncing');
+                saveStateToCloud(storageKey, nextSavedItems, nextEditsMap)
+                    .then(() => setSyncStatus('synced'))
+                    .catch(() => setSyncStatus('error'));
+            };
+
+            useEffect(() => {
+                const loweredSearchTerm = searchTerm.toLowerCase();
+                const results = data.filter(item =>
+                    item.id.toString().includes(searchTerm) ||
+                    (item.en || '').toLowerCase().includes(loweredSearchTerm) ||
+                    (item.ar || '').includes(searchTerm)
+                );
+
+                setFilteredData(results);
+                setCurrentIndex(prevIndex => {
+                    if (results.length === 0) {
+                        return 0;
+                    }
+                    return Math.min(prevIndex, results.length - 1);
+                });
+            }, [searchTerm, data]);
+
+            const toggleSave = (id) => {
+                let newSaved;
+                if (savedItems.includes(id)) {
+                    newSaved = savedItems.filter(itemId => itemId !== id);
+                } else {
+                    newSaved = [...savedItems, id];
+                }
+                setSavedItems(newSaved);
+                persistState(newSaved, editsMap);
+            };
+
+            const openEditDialog = (item) => {
+                if (!item) {
+                    return;
+                }
+                setEditingItem({
+                    id: item.id,
+                    ...normalizeEditableItem(item),
+                });
+            };
+
+            const closeEditDialog = () => {
+                setEditingItem(null);
+            };
+
+            const handleEditFieldChange = (field, value) => {
+                setEditingItem(prev => prev ? { ...prev, [field]: value } : prev);
+            };
+
+            const handleEditSave = () => {
+                if (!editingItem) {
+                    return;
+                }
+
+                const { id, en, ar, val, btn } = editingItem;
+                const updatedFields = { en, ar, val, btn };
+                const nextEditsMap = { ...editsMap };
+
+                const originalItem = dataSource.find(item => item.id === id);
+                const normalizedOriginal = normalizeEditableItem(originalItem);
+                const isSameAsOriginal =
+                    normalizedOriginal.en === en &&
+                    normalizedOriginal.ar === ar &&
+                    normalizedOriginal.val === val &&
+                    normalizedOriginal.btn === btn;
+
+                if (isSameAsOriginal) {
+                    delete nextEditsMap[id];
+                } else {
+                    nextEditsMap[id] = updatedFields;
+                }
+
+                setEditsMap(nextEditsMap);
+                setData(applyEdits(dataSource, nextEditsMap));
+                persistState(savedItems, nextEditsMap);
+                closeEditDialog();
+            };
+
+            const handleNext = () => {
+                if (filteredData.length === 0) {
+                    return;
+                }
+                if (currentIndex < filteredData.length - 1) {
+                    setCurrentIndex(prev => prev + 1);
+                } else {
+                    setCurrentIndex(0);
+                }
+            };
+
+            const handlePrev = () => {
+                if (filteredData.length === 0) {
+                    return;
+                }
+                if (currentIndex > 0) {
+                    setCurrentIndex(prev => prev - 1);
+                } else {
+                    setCurrentIndex(filteredData.length - 1);
+                }
+            };
+
+            const currentItem = filteredData[currentIndex] || null;
+            const isSaved = currentItem ? savedItems.includes(currentItem.id) : false;
+
+            return React.createElement(
+                'div',
+                { className: "min-h-screen bg-slate-100 text-slate-800 font-sans", dir: "rtl" },
+                
+                // Header
+                React.createElement('div', { className: "bg-blue-900 text-white p-4 shadow-lg sticky top-0 z-10" },
+                    React.createElement('div', { className: "max-w-md mx-auto flex items-center justify-between" },
+                        React.createElement('div', { className: "flex items-center gap-2" },
+                            React.createElement(Settings, { className: "w-6 h-6" }),
+                            React.createElement('h1', { className: "text-xl font-bold" }, title)
+                        ),
+                        React.createElement('div', { className: "flex items-center gap-2" },
+                            React.createElement('button', {
+                                onClick: () => setViewMode(viewMode === 'card' ? 'list' : 'card'),
+                                className: "p-2 bg-blue-800 rounded-full hover:bg-blue-700 transition"
+                            }, viewMode === 'card' ? React.createElement(List, { size: 20 }) : React.createElement(Maximize, { size: 20 })),
+                            React.createElement('button', {
+                                onClick: onBack,
+                                className: "px-3 py-2 bg-blue-800 rounded-lg hover:bg-blue-700 transition text-sm"
+                            }, "البرامج")
+                        )
+                    ),
+                    React.createElement('div', { className: "max-w-md mx-auto mt-4 relative" },
+                        React.createElement('input', {
+                            type: "text",
+                            placeholder: "بحث بالرقم أو الاسم...",
+                            value: searchTerm,
+                            onChange: (e) => setSearchTerm(e.target.value),
+                            className: "w-full p-2 pr-10 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-400 shadow-inner"
+                        }),
+                        React.createElement(Search, { className: "absolute right-3 top-2.5 text-slate-400 w-5 h-5" })
+                    ),
+                    React.createElement('p', { className: "max-w-md mx-auto mt-2 text-xs text-blue-100" },
+                        syncStatus === 'synced' ? "المزامنة السحابية: متصلة" :
+                        syncStatus === 'syncing' ? "المزامنة السحابية: جارِ الحفظ..." :
+                        syncStatus === 'error' ? "المزامنة السحابية: يوجد خطأ (الحفظ المحلي يعمل)" :
+                        "المزامنة السحابية: جارِ الاتصال..."
+                    )
+                ),
+
+                // Content
+                React.createElement('div', { className: "max-w-md mx-auto p-4 pb-20" },
+                    filteredData.length === 0 ? 
+                        React.createElement('div', { className: "text-center py-10 text-slate-500" },
+                            React.createElement(Info, { className: "w-12 h-12 mx-auto mb-2 opacity-50" }),
+                            React.createElement('p', null, "لا توجد نتائج مطابقة")
+                        ) :
+                        viewMode === 'card' && currentItem ? 
+                            // Card View
+                            React.createElement('div', { className: "flex flex-col items-center" },
+                                React.createElement('div', { 
+                                    className: `w-full relative bg-white rounded-3xl shadow-xl overflow-hidden transition-all duration-300 border-4 ${isSaved ? 'border-amber-400 bg-amber-50' : 'border-transparent'}`
+                                },
+                                    // Card Header
+                                    React.createElement('div', { className: `p-4 flex justify-between items-center ${isSaved ? 'bg-amber-100' : 'bg-slate-50'}` },
+                                        React.createElement('div', { className: "flex items-center gap-2" },
+                                            React.createElement('span', { className: "bg-blue-600 text-white text-sm font-bold px-3 py-1 rounded-full" }, `رقم ${currentItem.id}`),
+                                            isSaved && React.createElement('span', { className: "text-amber-600 font-bold text-sm flex items-center gap-1" }, React.createElement(CheckCircle, { size: 14 }), " محفوظ")
+                                        ),
+                                        React.createElement('div', { className: "flex items-center gap-2" },
+                                            React.createElement('button', {
+                                                onClick: () => openEditDialog(currentItem),
+                                                className: "px-3 py-1.5 rounded-full bg-blue-100 text-blue-700 hover:bg-blue-200 transition text-xs font-bold flex items-center gap-1"
+                                            }, React.createElement(Pencil, { size: 14 }), "تعديل"),
+                                            React.createElement('button', {
+                                                onClick: () => toggleSave(currentItem.id),
+                                                className: `p-2 rounded-full transition-colors ${isSaved ? 'text-amber-500 bg-white' : 'text-slate-300 hover:text-amber-500'}`
+                                            }, React.createElement(Save, { size: 24, fill: isSaved ? "currentColor" : "none" }))
+                                        )
+                                    ),
+                                    // Card Body
+                                    React.createElement('div', { className: "p-6 text-center space-y-6" },
+                                        React.createElement('div', null,
+                                            React.createElement('h2', { className: "text-2xl font-bold text-blue-900 mb-1 leading-tight" }, currentItem.en || "-"),
+                                            React.createElement('div', { className: "h-1 w-16 bg-blue-200 mx-auto rounded-full mt-2" })
+                                        ),
+                                        React.createElement('div', null,
+                                            React.createElement('p', { className: "text-xl text-slate-600 font-medium" }, currentItem.ar || "-")
+                                        ),
+                                        React.createElement('div', { className: "grid grid-cols-2 gap-4 mt-4" },
+                                            React.createElement('div', { className: "bg-slate-100 p-3 rounded-xl border border-slate-200" },
+                                                React.createElement('p', { className: "text-xs text-slate-500 mb-1" }, "القيمة (Value)"),
+                                                React.createElement('p', { className: "text-lg font-mono font-bold text-blue-800", dir: "ltr" }, currentItem.val || "-")
+                                            ),
+                                            React.createElement('div', { className: "bg-slate-100 p-3 rounded-xl border border-slate-200" },
+                                                React.createElement('p', { className: "text-xs text-slate-500 mb-1" }, "الزر (Button)"),
+                                                React.createElement('p', { className: "text-lg font-mono font-bold text-green-700", dir: "ltr" }, currentItem.btn || "-")
+                                            )
+                                        )
+                                    ),
+                                    // Card Footer
+                                    React.createElement('div', { className: `h-2 w-full ${isSaved ? 'bg-amber-400' : 'bg-blue-600'}` })
+                                ),
+                                // Navigation
+                                React.createElement('div', { className: "flex items-center justify-between w-full mt-8 px-4" },
+                                    React.createElement('button', {
+                                        onClick: handlePrev,
+                                        className: "flex items-center gap-2 px-6 py-3 bg-white text-blue-900 rounded-full shadow-md hover:bg-blue-50 active:scale-95 transition"
+                                    }, React.createElement(ChevronRight, { size: 20 }), React.createElement('span', { className: "font-bold" }, "السابق")),
+                                    React.createElement('span', { className: "text-slate-400 font-mono text-sm" }, `${currentIndex + 1} / ${filteredData.length}`),
+                                    React.createElement('button', {
+                                        onClick: handleNext,
+                                        className: "flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-full shadow-md hover:bg-blue-700 active:scale-95 transition"
+                                    }, React.createElement('span', { className: "font-bold" }, "التالي"), React.createElement(ChevronLeft, { size: 20 }))
+                                )
+                            )
+                        :
+                            // List View
+                            React.createElement('div', { className: "space-y-3" },
+                                filteredData.map(item => {
+                                    const saved = savedItems.includes(item.id);
+                                    return React.createElement('div', {
+                                        key: item.id,
+                                        onClick: () => {
+                                            const idx = filteredData.findIndex(i => i.id === item.id);
+                                            setCurrentIndex(idx);
+                                            setViewMode('card');
+                                        },
+                                        className: `flex items-center justify-between p-4 bg-white rounded-xl shadow-sm border-r-4 cursor-pointer hover:shadow-md transition ${saved ? 'border-amber-400 bg-amber-50' : 'border-blue-500'}`
+                                    },
+                                        React.createElement('div', { className: "flex items-center gap-4" },
+                                            React.createElement('div', { className: "bg-slate-100 w-10 h-10 rounded-full flex items-center justify-center font-bold text-slate-600 text-sm shrink-0" }, item.id),
+                                            React.createElement('div', null,
+                                                React.createElement('h3', { className: "font-bold text-blue-900 text-sm" }, item.en || "-"),
+                                                React.createElement('p', { className: "text-slate-600 text-sm" }, item.ar || "-")
+                                            )
+                                        ),
+                                        React.createElement('div', { className: "flex items-center gap-2" },
+                                            React.createElement('span', { className: "font-mono text-xs bg-slate-100 px-2 py-1 rounded text-slate-500", dir: "ltr" }, item.val || "-"),
+                                            React.createElement('button', {
+                                                onClick: (e) => {
+                                                    e.stopPropagation();
+                                                    openEditDialog(item);
+                                                },
+                                                className: "text-blue-600 hover:text-blue-800 p-1.5 rounded-full hover:bg-blue-50 transition"
+                                            }, React.createElement(Pencil, { size: 18 })),
+                                            React.createElement('button', {
+                                                onClick: (e) => {
+                                                    e.stopPropagation();
+                                                    toggleSave(item.id);
+                                                },
+                                                className: `${saved ? 'text-amber-500' : 'text-slate-200 hover:text-slate-400'}`
+                                            }, React.createElement(Save, { size: 20, fill: saved ? "currentColor" : "none" }))
+                                        )
+                                    );
+                                })
+                            )
+                ),
+
+                // Edit Modal
+                editingItem && React.createElement('div', {
+                    className: "fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+                },
+                    React.createElement('div', { className: "w-full max-w-md bg-white rounded-2xl shadow-2xl p-5 space-y-4" },
+                        React.createElement('div', { className: "flex items-center justify-between" },
+                            React.createElement('h3', { className: "text-lg font-bold text-blue-900" }, `تعديل الشريحة رقم ${editingItem.id}`),
+                            React.createElement('button', {
+                                onClick: closeEditDialog,
+                                className: "p-2 rounded-full hover:bg-slate-100 text-slate-500"
+                            }, React.createElement(X, { size: 18 }))
+                        ),
+                        React.createElement('div', { className: "space-y-3" },
+                            React.createElement('div', null,
+                                React.createElement('label', { className: "block text-sm text-slate-600 mb-1" }, "الاسم الإنجليزي"),
+                                React.createElement('input', {
+                                    type: "text",
+                                    value: editingItem.en,
+                                    onChange: (e) => handleEditFieldChange('en', e.target.value),
+                                    className: "w-full p-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-400",
+                                    dir: "ltr"
+                                })
+                            ),
+                            React.createElement('div', null,
+                                React.createElement('label', { className: "block text-sm text-slate-600 mb-1" }, "الاسم العربي"),
+                                React.createElement('input', {
+                                    type: "text",
+                                    value: editingItem.ar,
+                                    onChange: (e) => handleEditFieldChange('ar', e.target.value),
+                                    className: "w-full p-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-400",
+                                    dir: "rtl"
+                                })
+                            ),
+                            React.createElement('div', null,
+                                React.createElement('label', { className: "block text-sm text-slate-600 mb-1" }, "القيمة"),
+                                React.createElement('input', {
+                                    type: "text",
+                                    value: editingItem.val,
+                                    onChange: (e) => handleEditFieldChange('val', e.target.value),
+                                    className: "w-full p-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-400",
+                                    dir: "ltr"
+                                })
+                            ),
+                            React.createElement('div', null,
+                                React.createElement('label', { className: "block text-sm text-slate-600 mb-1" }, "الزر"),
+                                React.createElement('input', {
+                                    type: "text",
+                                    value: editingItem.btn,
+                                    onChange: (e) => handleEditFieldChange('btn', e.target.value),
+                                    className: "w-full p-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-400",
+                                    dir: "ltr"
+                                })
+                            )
+                        ),
+                        React.createElement('div', { className: "pt-2 flex justify-end gap-2" },
+                            React.createElement('button', {
+                                onClick: closeEditDialog,
+                                className: "px-4 py-2 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 transition"
+                            }, "إلغاء"),
+                            React.createElement('button', {
+                                onClick: handleEditSave,
+                                className: "px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition"
+                            }, "حفظ التعديل")
+                        )
+                    )
+                )
+            );
+        }
+
+        function ProgramSelector({ onSelect }) {
+            return React.createElement(
+                'div',
+                { className: "min-h-screen bg-slate-100 text-slate-800 font-sans flex items-center justify-center p-4", dir: "rtl" },
+                React.createElement('div', { className: "w-full max-w-md bg-white rounded-2xl shadow-xl p-6" },
+                    React.createElement('h1', { className: "text-2xl font-bold text-blue-900 text-center mb-2" }, "اختيار البرنامج"),
+                    React.createElement('p', { className: "text-slate-600 text-center mb-6" }, "اختر البرنامج الذي تريد فتحه"),
+                    React.createElement('div', { className: "space-y-3" },
+                        React.createElement('button', {
+                            onClick: () => onSelect('program1'),
+                            className: "w-full p-4 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition"
+                        }, "البرنامج الأول"),
+                        React.createElement('button', {
+                            onClick: () => onSelect('program2'),
+                            className: "w-full p-4 bg-slate-700 text-white rounded-xl font-bold hover:bg-slate-800 transition"
+                        }, "البرنامج الثاني")
+                    )
+                )
+            );
+        }
+
+        function App() {
+            const [selectedProgram, setSelectedProgram] = useState(null);
+
+            if (!selectedProgram) {
+                return React.createElement(ProgramSelector, { onSelect: setSelectedProgram });
+            }
+
+            if (selectedProgram === 'program1') {
+                return React.createElement(MachineSettingsViewer, {
+                    title: "البرنامج الأول - دليل إعدادات الآلة",
+                    dataSource: PROGRAM_1_DATA,
+                    storageKey: 'machineSavedItems_program1',
+                    onBack: () => setSelectedProgram(null),
+                });
+            }
+
+            return React.createElement(MachineSettingsViewer, {
+                title: "البرنامج الثاني - دليل الإعدادات",
+                dataSource: PROGRAM_2_DATA,
+                storageKey: 'machineSavedItems_program2',
+                onBack: () => setSelectedProgram(null),
+            });
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(React.createElement(App));
+    </script>
+</body>
+</html>

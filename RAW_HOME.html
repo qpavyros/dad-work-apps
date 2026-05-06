@@ -1,0 +1,1867 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام المواد الأولية</title>
+    <meta name="theme-color" content="#0f766e">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-main: #f4faf9;
+            --bg-soft: #eef5ff;
+            --card: #ffffff;
+            --ink: #0f172a;
+            --muted: #64748b;
+            --line: #d9e2ec;
+            --brand: #0f766e;
+            --brand-strong: #0b5f59;
+            --accent: #0369a1;
+            --accent-2: #7c3aed;
+            --good: #15803d;
+            --bad: #b91c1c;
+            --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Cairo", "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; }
+        body {
+            min-height: 100vh;
+            background: radial-gradient(circle at 100% 0%, #dbeafe 0%, transparent 40%), radial-gradient(circle at 0% 100%, #dcfce7 0%, transparent 35%), linear-gradient(180deg, var(--bg-main) 0%, var(--bg-soft) 100%);
+            color: var(--ink);
+        }
+
+        .main-home-btn {
+            position: fixed;
+            bottom: 22px;
+            left: 22px;
+            background: #2196f3;
+            color: #fff;
+            width: 54px;
+            height: 54px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-decoration: none;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.20);
+            z-index: 9999;
+            font-size: 24px;
+            opacity: 0.95;
+        }
+
+        .container { width: 100%; max-width: 980px; margin: 16px auto; padding: 12px; }
+        .view { display: none; }
+        .view.active { display: block; }
+        .card {
+            background: var(--card);
+            border-radius: 16px;
+            box-shadow: var(--shadow);
+            border: 1px solid rgba(217, 226, 236, 0.75);
+            padding: 16px;
+            margin-bottom: 12px;
+        }
+        .status { color: #475569; font-size: 14px; margin-top: 6px; }
+        .status-good { color: var(--good); }
+        .status-bad { color: var(--bad); }
+
+        .view-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            gap: 8px;
+        }
+
+        .back-btn {
+            border: 0;
+            background: #e2e8f0;
+            color: #0f172a;
+            min-height: 40px;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .home-title { font-size: 24px; color: #0f766e; margin-bottom: 6px; }
+        .home-subtitle { color: #64748b; font-size: 14px; }
+
+        .cards-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 12px;
+            margin-top: 12px;
+        }
+
+        .nav-card {
+            border: 1px solid rgba(203, 213, 225, 0.7);
+            text-align: right;
+            background: linear-gradient(180deg, #ffffff 0%, #f9fbff 100%);
+            border-radius: 14px;
+            padding: 18px;
+            display: flex;
+            align-items: center;
+            width: 100%;
+            box-shadow: var(--shadow);
+            cursor: pointer;
+            border-right: 5px solid #0f766e;
+            transition: transform .18s ease, box-shadow .18s ease;
+        }
+
+        .nav-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 14px 28px rgba(15, 23, 42, 0.12);
+        }
+
+        .nav-card .icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            margin-left: 14px;
+            font-size: 22px;
+            flex-shrink: 0;
+        }
+
+        .nav-card.raw .icon { background: #0f766e; }
+        .nav-card.report .icon { background: #0369a1; }
+        .nav-card.silos .icon { background: #7c3aed; }
+
+        .nav-card h2 { font-size: 18px; margin-bottom: 4px; }
+        .nav-card p { color: #64748b; font-size: 14px; line-height: 1.4; }
+
+        .grid { display: grid; gap: 10px; grid-template-columns: 1fr 1fr; }
+        .form-group { margin-bottom: 10px; }
+        label { display: block; font-weight: 600; margin-bottom: 6px; }
+        input, select {
+            width: 100%;
+            min-height: 42px;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            padding: 9px 11px;
+            font-size: 15px;
+            background: #fff;
+            color: #0f172a;
+            transition: border-color .15s ease, box-shadow .15s ease;
+        }
+        input:focus, select:focus {
+            outline: none;
+            border-color: #22c55e;
+            box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.14);
+        }
+        input[readonly] { background: #f8fafc; color: #0f766e; font-weight: 700; }
+        .hidden { display: none; }
+
+        .result-box {
+            border: 1px dashed #14b8a6;
+            border-radius: 10px;
+            background: #f0fdfa;
+            padding: 10px;
+            margin-top: 4px;
+        }
+
+        .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+        .btn {
+            border: 0;
+            min-height: 42px;
+            padding: 10px 14px;
+            border-radius: 10px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform .15s ease, filter .15s ease;
+        }
+        .btn:active { transform: scale(0.985); }
+        .btn-primary { background: linear-gradient(180deg, var(--brand) 0%, var(--brand-strong) 100%); color: #fff; }
+        .btn-secondary { background: #e2e8f0; color: #0f172a; }
+
+        .chip-btn {
+            border: 1px solid #cbd5e1;
+            background: #fff;
+            color: #0f172a;
+            border-radius: 999px;
+            min-height: 34px;
+            padding: 4px 12px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .toolbar {
+            display: grid;
+            grid-template-columns: 1fr 180px 160px;
+            gap: 8px;
+            align-items: end;
+            margin-bottom: 10px;
+        }
+
+        .toolbar.two {
+            grid-template-columns: 1fr 180px;
+        }
+
+        .toolbar-label {
+            font-size: 12px;
+            color: var(--muted);
+            margin-bottom: 4px;
+            display: block;
+        }
+
+        .home-metrics {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .metric {
+            background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 10px;
+        }
+
+        .metric h3 {
+            font-size: 12px;
+            color: var(--muted);
+            margin-bottom: 5px;
+        }
+
+        .metric p {
+            font-size: 18px;
+            font-weight: 800;
+            color: var(--ink);
+        }
+
+        .table-count {
+            font-size: 13px;
+            color: var(--muted);
+            margin-bottom: 8px;
+        }
+
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; min-width: 860px; }
+        th, td {
+            border-bottom: 1px solid #e2e8f0;
+            padding: 8px;
+            white-space: nowrap;
+            text-align: right;
+            font-size: 14px;
+        }
+        th { background: #f8fafc; color: #334155; }
+
+        .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+        .stat { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px; }
+        .stat h3 { margin: 0 0 6px 0; font-size: 13px; color: #475569; }
+        .stat p { margin: 0; font-size: 20px; font-weight: 700; color: #0f172a; }
+
+        .balances { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+        .balance { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px; }
+        .balance h3 { margin: 0 0 6px 0; font-size: 14px; }
+        .balance p { margin: 0; font-weight: 700; font-size: 18px; }
+        .balance .meta { margin-top: 6px; font-size: 12px; font-weight: 600; color: #475569; line-height: 1.5; }
+
+        @media (min-width: 760px) {
+            .cards-grid { grid-template-columns: 1fr 1fr; }
+            .cards-grid .nav-card:first-child { grid-column: 1 / -1; }
+        }
+
+        .toast-wrap {
+            position: fixed;
+            right: 16px;
+            bottom: 16px;
+            z-index: 10000;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            pointer-events: none;
+        }
+
+        .toast {
+            background: #0f172a;
+            color: #fff;
+            border-radius: 10px;
+            padding: 10px 12px;
+            font-size: 13px;
+            max-width: 320px;
+            box-shadow: var(--shadow);
+            opacity: 0;
+            transform: translateY(8px);
+            transition: all .2s ease;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .toast.ok { background: #14532d; }
+        .toast.err { background: #7f1d1d; }
+
+        @media (max-width: 920px) {
+            .grid { grid-template-columns: 1fr; }
+            .stats { grid-template-columns: 1fr 1fr; }
+            .balances { grid-template-columns: 1fr; }
+            .home-metrics { grid-template-columns: 1fr 1fr; }
+            .toolbar, .toolbar.two { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <a href="index.html" class="main-home-btn" aria-label="العودة للرئيسية العامة">🏠</a>
+
+    <div class="container">
+        <section id="view-home" class="view active">
+            <div class="card">
+                <h1 class="home-title">نظام المواد الأولية</h1>
+                <p class="home-subtitle">ملف واحد: إدخال المواد الأولية + التقرير + السايلوهات</p>
+                <p id="homeFirebaseStatus" class="status">جاري فحص الاتصال بـ Firebase...</p>
+                <div class="home-metrics">
+                    <div class="metric">
+                        <h3>سجلات المواد</h3>
+                        <p id="homeMaterialsCount">0</p>
+                    </div>
+                    <div class="metric">
+                        <h3>صافي اليوم (كغ)</h3>
+                        <p id="homeTodayNet">0</p>
+                    </div>
+                    <div class="metric">
+                        <h3>حركات السايلوهات</h3>
+                        <p id="homeSiloMoves">0</p>
+                    </div>
+                    <div class="metric">
+                        <h3>سايلوهات نشطة</h3>
+                        <p id="homeActiveSilos">0</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="cards-grid">
+                <button type="button" class="nav-card raw" data-view="materials">
+                    <div class="icon">🧪</div>
+                    <div>
+                        <h2>إدخال المواد الأولية</h2>
+                        <p>إدخال وزن الدخول والخروج مع حساب الصافي والتحويل تلقائياً.</p>
+                    </div>
+                </button>
+
+                <button type="button" class="nav-card report" data-view="report">
+                    <div class="icon">📊</div>
+                    <div>
+                        <h2>التقرير</h2>
+                        <p>فلترة وعرض الإحصائيات والسجلات من Firebase.</p>
+                    </div>
+                </button>
+
+                <button type="button" class="nav-card silos" data-view="silos">
+                    <div class="icon">🏭</div>
+                    <div>
+                        <h2>السايلوهات</h2>
+                        <p>إدارة الحركات وحساب الأرصدة لكل سايلو.</p>
+                    </div>
+                </button>
+            </div>
+        </section>
+        <section id="view-materials" class="view">
+            <div class="card">
+                <div class="view-head">
+                    <button class="back-btn" type="button" data-view="home">رجوع للرئيسية</button>
+                    <h2>إدخال المواد الأولية</h2>
+                </div>
+                <p id="materialsStatus" class="status">-</p>
+            </div>
+
+            <div class="card">
+                <div class="grid">
+                    <div class="form-group">
+                        <label for="materialType">نوع المادة</label>
+                        <select id="materialType">
+                            <option value="diesel">ديزل</option>
+                            <option value="fuel">فيول</option>
+                            <option value="stone">حجر</option>
+                            <option value="water">ماء</option>
+                            <option value="other">أخرى</option>
+                        </select>
+                    </div>
+
+                    <div id="otherMaterialWrap" class="form-group hidden">
+                        <label for="otherMaterial">اسم المادة الأخرى</label>
+                        <input id="otherMaterial" type="text">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="weightIn">الوزن عند الدخول (كغ)</label>
+                        <input id="weightIn" type="number" min="0" step="0.01">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="weightOut">الوزن عند الخروج (كغ)</label>
+                        <input id="weightOut" type="number" min="0" step="0.01">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="netWeight">صافي الوزن (كغ) أوتوماتيك</label>
+                        <input id="netWeight" type="number" readonly>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="conversionRate">معدل التحويل إلى لتر (كغ/لتر)</label>
+                        <input id="conversionRate" type="number" min="0" step="0.001">
+                    </div>
+                </div>
+
+                <div class="result-box">
+                    <div class="form-group">
+                        <label id="finalLabel" for="finalValue">الناتج النهائي (لتر) أوتوماتيك</label>
+                        <input id="finalValue" type="number" readonly>
+                    </div>
+                    <p id="unitBadge" class="status">الوحدة: لتر</p>
+                    <div class="actions" id="ratePresetsWrap">
+                        <button type="button" class="chip-btn rate-preset" data-rate="0.84">ديزل 0.84</button>
+                        <button type="button" class="chip-btn rate-preset" data-rate="0.96">فيول 0.96</button>
+                        <button type="button" class="chip-btn rate-preset" data-rate="1">ماء 1.00</button>
+                    </div>
+                </div>
+
+                <div class="actions">
+                    <button id="addMaterialBtn" class="btn btn-primary" type="button">إضافة السجل</button>
+                    <button id="clearMaterialInputsBtn" class="btn btn-secondary" type="button">تفريغ الحقول</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>سجل المواد</h2>
+                <div class="toolbar">
+                    <div>
+                        <label class="toolbar-label" for="materialsSearch">بحث في السجلات</label>
+                        <input id="materialsSearch" type="text" placeholder="ابحث بالمادة أو الرقم...">
+                    </div>
+                    <div>
+                        <label class="toolbar-label" for="materialsUnitFilter">تصفية الوحدة</label>
+                        <select id="materialsUnitFilter">
+                            <option value="all">الكل</option>
+                            <option value="لتر">لتر</option>
+                            <option value="كغ">كغ</option>
+                        </select>
+                    </div>
+                    <button id="materialsExportBtn" class="btn btn-secondary" type="button">تصدير CSV</button>
+                </div>
+                <p id="materialsTableCount" class="table-count">عدد النتائج: 0</p>
+                <p id="materialsEmpty" class="status">جاري تحميل السجلات...</p>
+                <div class="table-wrap">
+                    <table id="materialsTable" class="hidden">
+                        <thead>
+                            <tr>
+                                <th>م</th>
+                                <th>التاريخ</th>
+                                <th>المادة</th>
+                                <th>الدخول</th>
+                                <th>الخروج</th>
+                                <th>الصافي</th>
+                                <th>المعدل</th>
+                                <th>الناتج</th>
+                                <th>الوحدة</th>
+                                <th>حذف</th>
+                            </tr>
+                        </thead>
+                        <tbody id="materialsBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+        <section id="view-report" class="view">
+            <div class="card">
+                <div class="view-head">
+                    <button class="back-btn" type="button" data-view="home">رجوع للرئيسية</button>
+                    <h2>التقرير</h2>
+                </div>
+                <p id="reportStatus" class="status">يعرض البيانات مباشرة من Firebase.</p>
+            </div>
+
+            <div class="card">
+                <div class="grid">
+                    <div class="form-group">
+                        <label for="reportMaterialFilter">نوع المادة</label>
+                        <select id="reportMaterialFilter">
+                            <option value="all">الكل</option>
+                            <option value="diesel">ديزل</option>
+                            <option value="fuel">فيول</option>
+                            <option value="stone">حجر</option>
+                            <option value="water">ماء</option>
+                            <option value="other">أخرى</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="reportFrom">من تاريخ</label>
+                        <input id="reportFrom" type="date">
+                    </div>
+                    <div class="form-group">
+                        <label for="reportTo">إلى تاريخ</label>
+                        <input id="reportTo" type="date">
+                    </div>
+                    <div class="form-group">
+                        <label>&nbsp;</label>
+                        <button id="reportResetBtn" class="btn btn-secondary" type="button" style="width:100%;">إعادة ضبط</button>
+                    </div>
+                    <div class="form-group">
+                        <label>&nbsp;</label>
+                        <button id="reportExportBtn" class="btn btn-secondary" type="button" style="width:100%;">تصدير CSV</button>
+                    </div>
+                    <div class="form-group">
+                        <label>&nbsp;</label>
+                        <button id="reportExportPdfBtn" class="btn btn-secondary" type="button" style="width:100%;">تصدير PDF</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="stats">
+                    <div class="stat"><h3>عدد السجلات</h3><p id="rCount">0</p></div>
+                    <div class="stat"><h3>إجمالي الصافي (كغ)</h3><p id="rNet">0</p></div>
+                    <div class="stat"><h3>إجمالي السوائل (لتر)</h3><p id="rLiters">0</p></div>
+                    <div class="stat"><h3>إجمالي الحجر (كغ)</h3><p id="rStone">0</p></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>م</th>
+                                <th>التاريخ</th>
+                                <th>المادة</th>
+                                <th>الصافي (كغ)</th>
+                                <th>الناتج</th>
+                                <th>الوحدة</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reportBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="view-silos" class="view">
+            <div class="card">
+                <div class="view-head">
+                    <button class="back-btn" type="button" data-view="home">رجوع للرئيسية</button>
+                    <h2>السايلوهات</h2>
+                </div>
+                <p id="silosStatus" class="status">يعرض بيانات Firebase مباشرة.</p>
+            </div>
+
+            <div class="card">
+                <h2>تسجيل سايلو جديد</h2>
+                <div class="grid">
+                    <div class="form-group">
+                        <label for="newSiloName">اسم السايلو</label>
+                        <input id="newSiloName" type="text" placeholder="مثال: سايلو A">
+                    </div>
+                    <div class="form-group">
+                        <label for="newSiloLength">الطول (م)</label>
+                        <input id="newSiloLength" type="number" min="0" step="0.01">
+                    </div>
+                    <div class="form-group">
+                        <label for="newSiloDiameter">القطر (م)</label>
+                        <input id="newSiloDiameter" type="number" min="0" step="0.01">
+                    </div>
+                    <div class="form-group">
+                        <label for="newSiloCapacity">السعة</label>
+                        <input id="newSiloCapacity" type="number" min="0" step="0.001">
+                    </div>
+                </div>
+                <div class="actions">
+                    <button id="addSiloBtn" class="btn btn-primary" type="button">تسجيل السايلو</button>
+                    <button id="clearSiloInputsBtn" class="btn btn-secondary" type="button">تفريغ الحقول</button>
+                </div>
+                <p id="siloRegistryStatus" class="status">سجّل السايلوهات ليظهروا في الحركات.</p>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>م</th>
+                                <th>الاسم</th>
+                                <th>الطول (م)</th>
+                                <th>القطر (م)</th>
+                                <th>السعة</th>
+                                <th>حذف</th>
+                            </tr>
+                        </thead>
+                        <tbody id="siloRegistryBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="grid">
+                    <div class="form-group">
+                        <label for="siloName">اسم السايلو</label>
+                        <select id="siloName"></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="siloMovementType">نوع الحركة</label>
+                        <select id="siloMovementType">
+                            <option value="in">دخول</option>
+                            <option value="out">سحب</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="siloMaterialType">نوع المادة</label>
+                        <select id="siloMaterialType">
+                            <option value="diesel">ديزل</option>
+                            <option value="fuel">فيول</option>
+                            <option value="stone">حجر</option>
+                            <option value="water">ماء</option>
+                            <option value="other">أخرى</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="siloQty">الكمية</label>
+                        <input id="siloQty" type="number" min="0" step="0.001">
+                    </div>
+                    <div class="form-group">
+                        <label for="siloUnit">الوحدة</label>
+                        <select id="siloUnit">
+                            <option value="kg">كغ</option>
+                            <option value="l">لتر</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="actions">
+                    <button id="addSiloMovementBtn" class="btn btn-primary" type="button">إضافة حركة</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>حساب الكمية داخل السايلو</h2>
+                <div class="grid">
+                    <div class="form-group">
+                        <label for="siloCalcName">اختيار السايلو</label>
+                        <select id="siloCalcName"></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="siloFillMeters">كم متر هو مليان الآن</label>
+                        <input id="siloFillMeters" type="number" min="0" step="0.01" placeholder="مثال: 4.5">
+                    </div>
+                </div>
+                <div class="stats">
+                    <div class="stat"><h3>نسبة الامتلاء</h3><p id="siloFillPercent">0%</p></div>
+                    <div class="stat"><h3>الكمية الحالية (من السعة)</h3><p id="siloCurrentQty">0</p></div>
+                    <div class="stat"><h3>الحجم الهندسي (م³)</h3><p id="siloGeoVolume">0</p></div>
+                    <div class="stat"><h3>الحجم الهندسي (لتر)</h3><p id="siloGeoLiters">0</p></div>
+                </div>
+                <p id="siloCalcStatus" class="status">اختر سايلو واكتب مستوى التعبئة بالمتر.</p>
+            </div>
+
+            <div class="card">
+                <h2>أرصدة السايلوهات</h2>
+                <div id="siloBalances" class="balances"></div>
+            </div>
+
+            <div class="card">
+                <h2>سجل الحركات</h2>
+                <div class="toolbar two">
+                    <div>
+                        <label class="toolbar-label" for="silosSearch">بحث</label>
+                        <input id="silosSearch" type="text" placeholder="ابحث باسم السايلو أو المادة...">
+                    </div>
+                    <div>
+                        <label class="toolbar-label" for="silosMovementFilter">نوع الحركة</label>
+                        <select id="silosMovementFilter">
+                            <option value="all">الكل</option>
+                            <option value="in">دخول</option>
+                            <option value="out">سحب</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="actions" style="margin-top:0;">
+                    <button id="silosExportBtn" class="btn btn-secondary" type="button">تصدير CSV</button>
+                    <button id="silosExportPdfBtn" class="btn btn-secondary" type="button">تصدير PDF</button>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>م</th>
+                                <th>التاريخ</th>
+                                <th>السايلو</th>
+                                <th>المادة</th>
+                                <th>الحركة</th>
+                                <th>الكمية</th>
+                                <th>الوحدة</th>
+                                <th>حذف</th>
+                            </tr>
+                        </thead>
+                        <tbody id="silosBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </div>
+    <div id="toastWrap" class="toast-wrap"></div>
+    <script type="module">
+        import { initializeApp, getApp, getApps } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import {
+            getFirestore,
+            collection,
+            addDoc,
+            onSnapshot,
+            query,
+            orderBy,
+            serverTimestamp,
+            deleteDoc,
+            doc
+        } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyD3Rl860kMpvjlWW7P0I90xjFzOTbITX1g",
+            authDomain: "attendance-app-51fac.firebaseapp.com",
+            projectId: "attendance-app-51fac",
+            storageBucket: "attendance-app-51fac.firebasestorage.app",
+            messagingSenderId: "387369047738",
+            appId: "1:387369047738:web:bbd6d461916518c8289483"
+        };
+
+        const MATERIAL_COLLECTION = "raw_material_entries";
+        const SILO_COLLECTION = "silo_movements";
+        const SILO_REGISTRY_COLLECTION = "silo_registry";
+
+        const MATERIALS = {
+            diesel: { label: "ديزل", rate: 0.84, liquid: true },
+            fuel: { label: "فيول", rate: 0.96, liquid: true },
+            stone: { label: "حجر", rate: null, liquid: false },
+            water: { label: "ماء", rate: 1, liquid: true },
+            other: { label: "أخرى", rate: 1, liquid: true }
+        };
+
+        const byId = (id) => document.getElementById(id);
+        const fmtNum = (v) => {
+            const n = parseFloat(v);
+            return Number.isFinite(n) ? Math.round((n + Number.EPSILON) * 1000) / 1000 : 0;
+        };
+        const esc = (text) => String(text ?? "").replace(/[&<>\"']/g, (m) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[m]));
+
+        function showToast(message, type = "ok") {
+            const wrap = byId("toastWrap");
+            if (!wrap) return;
+            const toast = document.createElement("div");
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+            wrap.appendChild(toast);
+
+            requestAnimationFrame(() => toast.classList.add("show"));
+            setTimeout(() => {
+                toast.classList.remove("show");
+                setTimeout(() => toast.remove(), 220);
+            }, 2200);
+        }
+
+        function setStatus(el, message, isError = false) {
+            if (!el) return;
+            el.textContent = message;
+            el.classList.remove("status-good", "status-bad");
+            el.classList.add(isError ? "status-bad" : "status-good");
+        }
+
+        function toCsvValue(value) {
+            const text = String(value ?? "");
+            return `"${text.replace(/"/g, "\"\"")}"`;
+        }
+
+        function downloadCsv(filename, headers, rows) {
+            const lines = [
+                headers.map(toCsvValue).join(","),
+                ...rows.map((r) => r.map(toCsvValue).join(","))
+            ];
+            const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1200);
+        }
+
+        const views = {
+            home: byId("view-home"),
+            materials: byId("view-materials"),
+            report: byId("view-report"),
+            silos: byId("view-silos")
+        };
+
+        const homeFirebaseStatus = byId("homeFirebaseStatus");
+        const homeMetrics = {
+            materialsCount: byId("homeMaterialsCount"),
+            todayNet: byId("homeTodayNet"),
+            siloMoves: byId("homeSiloMoves"),
+            activeSilos: byId("homeActiveSilos")
+        };
+
+        const materialEls = {
+            status: byId("materialsStatus"),
+            type: byId("materialType"),
+            otherWrap: byId("otherMaterialWrap"),
+            otherName: byId("otherMaterial"),
+            inW: byId("weightIn"),
+            outW: byId("weightOut"),
+            netW: byId("netWeight"),
+            rate: byId("conversionRate"),
+            finalV: byId("finalValue"),
+            finalLabel: byId("finalLabel"),
+            unitBadge: byId("unitBadge"),
+            addBtn: byId("addMaterialBtn"),
+            clearInputsBtn: byId("clearMaterialInputsBtn"),
+            empty: byId("materialsEmpty"),
+            table: byId("materialsTable"),
+            body: byId("materialsBody"),
+            search: byId("materialsSearch"),
+            unitFilter: byId("materialsUnitFilter"),
+            exportBtn: byId("materialsExportBtn"),
+            tableCount: byId("materialsTableCount"),
+            ratePresetsWrap: byId("ratePresetsWrap")
+        };
+
+        const reportEls = {
+            status: byId("reportStatus"),
+            materialFilter: byId("reportMaterialFilter"),
+            from: byId("reportFrom"),
+            to: byId("reportTo"),
+            reset: byId("reportResetBtn"),
+            count: byId("rCount"),
+            net: byId("rNet"),
+            liters: byId("rLiters"),
+            stone: byId("rStone"),
+            body: byId("reportBody"),
+            exportBtn: byId("reportExportBtn"),
+            exportPdfBtn: byId("reportExportPdfBtn")
+        };
+
+        const siloEls = {
+            status: byId("silosStatus"),
+            registryStatus: byId("siloRegistryStatus"),
+            calcStatus: byId("siloCalcStatus"),
+            newName: byId("newSiloName"),
+            newLength: byId("newSiloLength"),
+            newDiameter: byId("newSiloDiameter"),
+            newCapacity: byId("newSiloCapacity"),
+            addSiloBtn: byId("addSiloBtn"),
+            clearSiloInputsBtn: byId("clearSiloInputsBtn"),
+            registryBody: byId("siloRegistryBody"),
+            name: byId("siloName"),
+            calcName: byId("siloCalcName"),
+            fillMeters: byId("siloFillMeters"),
+            fillPercent: byId("siloFillPercent"),
+            currentQty: byId("siloCurrentQty"),
+            geoVolume: byId("siloGeoVolume"),
+            geoLiters: byId("siloGeoLiters"),
+            movementType: byId("siloMovementType"),
+            materialType: byId("siloMaterialType"),
+            qty: byId("siloQty"),
+            unit: byId("siloUnit"),
+            addBtn: byId("addSiloMovementBtn"),
+            balances: byId("siloBalances"),
+            body: byId("silosBody"),
+            search: byId("silosSearch"),
+            movementFilter: byId("silosMovementFilter"),
+            exportBtn: byId("silosExportBtn"),
+            exportPdfBtn: byId("silosExportPdfBtn")
+        };
+
+        let db = null;
+        let materialRows = [];
+        let registeredSilos = [];
+        let siloRows = [];
+
+        function setView(viewName) {
+            Object.entries(views).forEach(([key, el]) => el.classList.toggle("active", key === viewName));
+            const map = {
+                home: "نظام المواد الأولية",
+                materials: "إدخال المواد الأولية",
+                report: "التقرير",
+                silos: "السايلوهات"
+            };
+            document.title = map[viewName] || "نظام المواد الأولية";
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+
+        function materialCfg() {
+            return MATERIALS[materialEls.type.value] || MATERIALS.other;
+        }
+
+        function materialName() {
+            if (materialEls.type.value === "other") {
+                const name = materialEls.otherName.value.trim();
+                return name || "أخرى";
+            }
+            return materialCfg().label;
+        }
+
+        function syncMaterialUi() {
+            const cfg = materialCfg();
+            const stone = !cfg.liquid;
+            materialEls.otherWrap.classList.toggle("hidden", materialEls.type.value !== "other");
+            materialEls.rate.disabled = stone;
+            materialEls.rate.value = stone ? "" : String(cfg.rate);
+            materialEls.finalLabel.textContent = stone ? "الناتج النهائي (كغ) أوتوماتيك" : "الناتج النهائي (لتر) أوتوماتيك";
+            materialEls.unitBadge.textContent = stone ? "الوحدة: كغ" : "الوحدة: لتر";
+            recalcMaterial();
+        }
+
+        function recalcMaterial() {
+            const cfg = materialCfg();
+            const net = fmtNum(fmtNum(materialEls.inW.value) - fmtNum(materialEls.outW.value));
+            materialEls.netW.value = Number.isFinite(net) ? net : "";
+            if (cfg.liquid) {
+                const rate = fmtNum(materialEls.rate.value);
+                materialEls.finalV.value = rate > 0 ? fmtNum(net / rate) : "";
+            } else {
+                materialEls.finalV.value = net;
+            }
+        }
+
+        function clearMaterialInputs() {
+            materialEls.inW.value = "";
+            materialEls.outW.value = "";
+            materialEls.netW.value = "";
+            materialEls.finalV.value = "";
+            if (materialEls.type.value === "other") materialEls.otherName.value = "";
+            if (materialCfg().liquid) materialEls.rate.value = String(materialCfg().rate);
+        }
+
+        function validateMaterial() {
+            const cfg = materialCfg();
+            const inW = fmtNum(materialEls.inW.value);
+            const outW = fmtNum(materialEls.outW.value);
+            const netW = fmtNum(inW - outW);
+            const rate = fmtNum(materialEls.rate.value);
+
+            if (!materialEls.inW.value || !materialEls.outW.value) return [null, "يرجى إدخال وزن الدخول والخروج."];
+            if (inW < outW) return [null, "وزن الدخول يجب أن يكون أكبر أو يساوي وزن الخروج."];
+            if (cfg.liquid && rate <= 0) return [null, "يرجى إدخال معدل تحويل صحيح."];
+            if (materialEls.type.value === "other" && !materialEls.otherName.value.trim()) return [null, "يرجى كتابة اسم المادة الأخرى."];
+
+            const finalValue = cfg.liquid ? fmtNum(netW / rate) : netW;
+            return [{
+                materialType: materialEls.type.value,
+                materialName: materialName(),
+                inWeight: inW,
+                outWeight: outW,
+                netWeight: netW,
+                conversionRate: cfg.liquid ? rate : null,
+                finalValue,
+                unit: cfg.liquid ? "لتر" : "كغ"
+            }, ""];
+        }
+
+        function rowDate(row) {
+            if (row.createdAt && typeof row.createdAt.toDate === "function") return row.createdAt.toDate();
+            if (row.createdAtMs) return new Date(row.createdAtMs);
+            return null;
+        }
+
+        function resolveMaterialName(row) {
+            return row.materialName || MATERIALS[row.materialType]?.label || "أخرى";
+        }
+
+        function movementText(type) {
+            return type === "in" ? "دخول" : "سحب";
+        }
+
+        function unitText(unit) {
+            return unit === "kg" ? "كغ" : "لتر";
+        }
+
+        function cleanSiloName(value) {
+            return String(value || "").trim().replace(/\s+/g, " ");
+        }
+
+        function findSiloDefinitionByName(name) {
+            const clean = cleanSiloName(name).toLowerCase();
+            if (!clean) return null;
+            return registeredSilos.find((row) => cleanSiloName(row.name).toLowerCase() === clean) || null;
+        }
+
+        function resetSiloCalcOutputs() {
+            siloEls.fillPercent.textContent = "0%";
+            siloEls.currentQty.textContent = "0";
+            siloEls.geoVolume.textContent = "0";
+            siloEls.geoLiters.textContent = "0";
+        }
+
+        function recalcSiloQuantity() {
+            const siloName = cleanSiloName(siloEls.calcName.value);
+            const fillRaw = String(siloEls.fillMeters.value || "").trim();
+            const silo = findSiloDefinitionByName(siloName);
+
+            if (!silo) {
+                resetSiloCalcOutputs();
+                setStatus(siloEls.calcStatus, "اختر سايلو مسجل لحساب الكمية.", true);
+                return;
+            }
+
+            const length = fmtNum(silo.length);
+            const diameter = fmtNum(silo.diameter);
+            const capacity = fmtNum(silo.capacity);
+
+            if (length <= 0 || diameter <= 0 || capacity <= 0) {
+                resetSiloCalcOutputs();
+                setStatus(siloEls.calcStatus, "بيانات السايلو غير مكتملة للحساب.", true);
+                return;
+            }
+
+            if (!fillRaw) {
+                resetSiloCalcOutputs();
+                setStatus(siloEls.calcStatus, `أدخل كم متر مليان من ${length} م في ${cleanSiloName(silo.name)}.`);
+                return;
+            }
+
+            const fillMeters = fmtNum(fillRaw);
+            if (fillMeters < 0) {
+                resetSiloCalcOutputs();
+                setStatus(siloEls.calcStatus, "قيمة المتر لا يمكن أن تكون سالبة.", true);
+                return;
+            }
+
+            if (fillMeters > length) {
+                resetSiloCalcOutputs();
+                setStatus(siloEls.calcStatus, `قيمة التعبئة (${fillMeters} م) أكبر من طول السايلو (${length} م).`, true);
+                return;
+            }
+
+            const fillRatio = length > 0 ? fillMeters / length : 0;
+            const fillPercent = fmtNum(fillRatio * 100);
+            const currentQty = fmtNum(capacity * fillRatio);
+            const radius = diameter / 2;
+            const geoVolumeM3 = fmtNum(Math.PI * radius * radius * fillMeters);
+            const geoVolumeLiters = fmtNum(geoVolumeM3 * 1000);
+
+            siloEls.fillPercent.textContent = `${fillPercent}%`;
+            siloEls.currentQty.textContent = String(currentQty);
+            siloEls.geoVolume.textContent = String(geoVolumeM3);
+            siloEls.geoLiters.textContent = String(geoVolumeLiters);
+            setStatus(
+                siloEls.calcStatus,
+                `تم الحساب لسايلو ${cleanSiloName(silo.name)}. الكمية الحالية محسوبة بنسبة الطول من السعة.`
+            );
+        }
+
+        function getFilteredMaterialRows() {
+            const term = (materialEls.search.value || "").trim().toLowerCase();
+            const unit = materialEls.unitFilter.value;
+
+            return materialRows.filter((row) => {
+                if (unit !== "all" && row.unit !== unit) return false;
+                if (!term) return true;
+
+                const haystack = [
+                    row.materialName,
+                    row.materialType,
+                    row.unit,
+                    row.inWeight,
+                    row.outWeight,
+                    row.netWeight,
+                    row.finalValue
+                ].join(" ").toLowerCase();
+
+                return haystack.includes(term);
+            });
+        }
+
+        function getTodayStart() {
+            const d = new Date();
+            d.setHours(0, 0, 0, 0);
+            return d;
+        }
+
+        function updateHomeMetrics() {
+            const todayStart = getTodayStart();
+            const todayNet = materialRows.reduce((sum, row) => {
+                const d = rowDate(row);
+                if (!d || d < todayStart) return sum;
+                return sum + fmtNum(row.netWeight);
+            }, 0);
+
+            const activeSilos = new Set([
+                ...registeredSilos.map((s) => cleanSiloName(s.name)),
+                ...siloRows.map((r) => cleanSiloName(r.siloName))
+            ].filter(Boolean)).size;
+
+            homeMetrics.materialsCount.textContent = String(materialRows.length);
+            homeMetrics.todayNet.textContent = String(fmtNum(todayNet));
+            homeMetrics.siloMoves.textContent = String(siloRows.length);
+            homeMetrics.activeSilos.textContent = String(activeSilos);
+        }
+
+        function renderMaterials() {
+            const filteredRows = getFilteredMaterialRows();
+            materialEls.body.innerHTML = "";
+            if (!filteredRows.length) {
+                materialEls.table.classList.add("hidden");
+                materialEls.empty.textContent = materialRows.length ? "لا توجد نتائج مطابقة للفلاتر الحالية." : "لا يوجد سجلات بعد.";
+                materialEls.tableCount.textContent = "عدد النتائج: 0";
+                return;
+            }
+
+            materialEls.table.classList.remove("hidden");
+            materialEls.empty.textContent = "";
+            materialEls.tableCount.textContent = `عدد النتائج: ${filteredRows.length} من ${materialRows.length}`;
+
+            filteredRows.forEach((row, i) => {
+                const d = rowDate(row);
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td>${i + 1}</td>
+                    <td>${d ? esc(d.toLocaleString("ar-EG")) : "-"}</td>
+                    <td>${esc(row.materialName)}</td>
+                    <td>${fmtNum(row.inWeight)}</td>
+                    <td>${fmtNum(row.outWeight)}</td>
+                    <td>${fmtNum(row.netWeight)}</td>
+                    <td>${row.conversionRate == null ? "-" : fmtNum(row.conversionRate)}</td>
+                    <td>${fmtNum(row.finalValue)}</td>
+                    <td>${esc(row.unit || "-")}</td>
+                    <td><button class="btn btn-secondary" data-material-id="${esc(row.id)}" type="button">حذف</button></td>
+                `;
+                materialEls.body.appendChild(tr);
+            });
+        }
+        function reportMatch(row) {
+            const material = reportEls.materialFilter.value;
+            if (material !== "all" && row.materialType !== material) return false;
+            const d = rowDate(row);
+            if (!d) return true;
+
+            if (reportEls.from.value) {
+                const from = new Date(`${reportEls.from.value}T00:00:00`);
+                if (d < from) return false;
+            }
+            if (reportEls.to.value) {
+                const to = new Date(`${reportEls.to.value}T23:59:59`);
+                if (d > to) return false;
+            }
+            return true;
+        }
+
+        function getFilteredReportRows() {
+            return materialRows.filter(reportMatch);
+        }
+
+        function renderReport() {
+            const filtered = getFilteredReportRows();
+            reportEls.body.innerHTML = "";
+
+            let totalNet = 0;
+            let totalLiters = 0;
+            let totalStone = 0;
+
+            filtered.forEach((row, i) => {
+                totalNet += fmtNum(row.netWeight);
+                if (row.unit === "لتر") totalLiters += fmtNum(row.finalValue);
+                if (row.materialType === "stone") totalStone += fmtNum(row.netWeight);
+
+                const d = rowDate(row);
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td>${i + 1}</td>
+                    <td>${d ? esc(d.toLocaleString("ar-EG")) : "-"}</td>
+                    <td>${esc(row.materialName)}</td>
+                    <td>${fmtNum(row.netWeight)}</td>
+                    <td>${fmtNum(row.finalValue)}</td>
+                    <td>${esc(row.unit || "-")}</td>
+                `;
+                reportEls.body.appendChild(tr);
+            });
+
+            reportEls.count.textContent = String(filtered.length);
+            reportEls.net.textContent = String(fmtNum(totalNet));
+            reportEls.liters.textContent = String(fmtNum(totalLiters));
+            reportEls.stone.textContent = String(fmtNum(totalStone));
+            setStatus(reportEls.status, `تم عرض ${filtered.length} سجل.`);
+        }
+
+        function renderSiloRegistry() {
+            const rows = [...registeredSilos].sort((a, b) => cleanSiloName(a.name).localeCompare(cleanSiloName(b.name), "ar"));
+            const selectedMoveName = cleanSiloName(siloEls.name.value);
+            const selectedCalcName = cleanSiloName(siloEls.calcName.value);
+
+            siloEls.name.innerHTML = "";
+            siloEls.calcName.innerHTML = "";
+            if (!rows.length) {
+                siloEls.name.innerHTML = '<option value="">لا يوجد سايلوهات مسجلة</option>';
+                siloEls.calcName.innerHTML = '<option value="">لا يوجد سايلوهات مسجلة</option>';
+                siloEls.name.disabled = true;
+                siloEls.addBtn.disabled = true;
+                siloEls.calcName.disabled = true;
+                siloEls.fillMeters.disabled = true;
+                resetSiloCalcOutputs();
+                setStatus(siloEls.calcStatus, "لا يوجد سايلوهات مسجلة للحساب.", true);
+            } else {
+                rows.forEach((row) => {
+                    const cleanName = cleanSiloName(row.name);
+
+                    const option = document.createElement("option");
+                    option.value = cleanName;
+                    option.textContent = cleanName;
+                    siloEls.name.appendChild(option);
+
+                    const calcOption = document.createElement("option");
+                    calcOption.value = cleanName;
+                    calcOption.textContent = cleanName;
+                    siloEls.calcName.appendChild(calcOption);
+                });
+                siloEls.name.disabled = false;
+                siloEls.addBtn.disabled = false;
+                siloEls.calcName.disabled = false;
+                siloEls.fillMeters.disabled = false;
+
+                const moveExists = rows.some((row) => cleanSiloName(row.name) === selectedMoveName);
+                const calcExists = rows.some((row) => cleanSiloName(row.name) === selectedCalcName);
+                const firstName = cleanSiloName(rows[0].name);
+
+                siloEls.name.value = moveExists ? selectedMoveName : firstName;
+                siloEls.calcName.value = calcExists ? selectedCalcName : firstName;
+            }
+
+            siloEls.registryBody.innerHTML = "";
+            if (!rows.length) {
+                const tr = document.createElement("tr");
+                tr.innerHTML = '<td colspan="6" class="status">لا يوجد سايلوهات مسجلة بعد.</td>';
+                siloEls.registryBody.appendChild(tr);
+                return;
+            }
+
+            rows.forEach((row, i) => {
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td>${i + 1}</td>
+                    <td>${esc(cleanSiloName(row.name))}</td>
+                    <td>${fmtNum(row.length)}</td>
+                    <td>${fmtNum(row.diameter)}</td>
+                    <td>${fmtNum(row.capacity)}</td>
+                    <td><button class="btn btn-secondary" type="button" data-silo-def-id="${esc(row.id)}">حذف</button></td>
+                `;
+                siloEls.registryBody.appendChild(tr);
+            });
+
+            recalcSiloQuantity();
+        }
+
+        function renderSiloBalances() {
+            const map = new Map();
+            registeredSilos.forEach((silo) => {
+                const name = cleanSiloName(silo.name);
+                if (!name) return;
+                map.set(name, {
+                    kg: 0,
+                    l: 0,
+                    meta: {
+                        length: fmtNum(silo.length),
+                        diameter: fmtNum(silo.diameter),
+                        capacity: fmtNum(silo.capacity)
+                    }
+                });
+            });
+
+            siloRows.forEach((row) => {
+                const name = cleanSiloName(row.siloName);
+                if (!name) return;
+                if (!map.has(name)) map.set(name, { kg: 0, l: 0, meta: null });
+                const entry = map.get(name);
+                const signed = row.movementType === "in" ? fmtNum(row.qty) : -fmtNum(row.qty);
+                entry[row.unit] += signed;
+            });
+
+            const names = Array.from(map.keys()).sort((a, b) => a.localeCompare(b, "ar"));
+            siloEls.balances.innerHTML = names.map((name) => {
+                const b = map.get(name);
+                const meta = b.meta
+                    ? `<p class="meta">الطول: ${fmtNum(b.meta.length)} م | القطر: ${fmtNum(b.meta.diameter)} م | السعة: ${fmtNum(b.meta.capacity)}</p>`
+                    : "";
+                return `<div class="balance"><h3>${esc(name)}</h3><p>${fmtNum(b.kg)} كغ</p><p>${fmtNum(b.l)} لتر</p>${meta}</div>`;
+            }).join("");
+
+            if (!names.length) {
+                siloEls.balances.innerHTML = '<p class="status">لا يوجد أرصدة بعد.</p>';
+            }
+        }
+
+        function getFilteredSiloRows() {
+            const term = (siloEls.search.value || "").trim().toLowerCase();
+            const movement = siloEls.movementFilter.value;
+
+            return siloRows.filter((row) => {
+                if (movement !== "all" && row.movementType !== movement) return false;
+                if (!term) return true;
+                const haystack = `${row.siloName || ""} ${row.materialName || ""} ${row.materialType || ""}`.toLowerCase();
+                return haystack.includes(term);
+            });
+        }
+
+        function renderSiloTable() {
+            const filteredRows = getFilteredSiloRows();
+            siloEls.body.innerHTML = "";
+            filteredRows.forEach((row, i) => {
+                const d = rowDate(row);
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td>${i + 1}</td>
+                    <td>${d ? esc(d.toLocaleString("ar-EG")) : "-"}</td>
+                    <td>${esc(row.siloName)}</td>
+                    <td>${esc(resolveMaterialName(row))}</td>
+                    <td>${movementText(row.movementType)}</td>
+                    <td>${fmtNum(row.qty)}</td>
+                    <td>${unitText(row.unit)}</td>
+                    <td><button class="btn btn-secondary" data-silo-id="${esc(row.id)}" type="button">حذف</button></td>
+                `;
+                siloEls.body.appendChild(tr);
+            });
+            setStatus(siloEls.status, `عدد حركات السايلوهات: ${filteredRows.length} من ${siloRows.length}`);
+        }
+
+        async function addMaterialRecord() {
+            const [record, message] = validateMaterial();
+            if (!record) {
+                setStatus(materialEls.status, message, true);
+                showToast(message, "err");
+                return;
+            }
+
+            materialEls.addBtn.disabled = true;
+            materialEls.addBtn.textContent = "جاري الحفظ...";
+            try {
+                await addDoc(collection(db, MATERIAL_COLLECTION), {
+                    ...record,
+                    createdAt: serverTimestamp(),
+                    createdAtMs: Date.now()
+                });
+                setStatus(materialEls.status, "تم حفظ السجل في Firebase.");
+                showToast("تمت إضافة سجل جديد.", "ok");
+                clearMaterialInputs();
+            } catch (error) {
+                console.error(error);
+                setStatus(materialEls.status, "فشل حفظ السجل في Firebase.", true);
+                showToast("فشل حفظ السجل.", "err");
+            } finally {
+                materialEls.addBtn.disabled = false;
+                materialEls.addBtn.textContent = "إضافة السجل";
+            }
+        }
+
+        async function deleteMaterialRecord(id) {
+            try {
+                await deleteDoc(doc(db, MATERIAL_COLLECTION, id));
+                setStatus(materialEls.status, "تم حذف السجل.");
+                showToast("تم حذف السجل.", "ok");
+            } catch (error) {
+                console.error(error);
+                setStatus(materialEls.status, "تعذر حذف السجل.", true);
+                showToast("تعذر حذف السجل.", "err");
+            }
+        }
+
+        function clearSiloRegistryInputs() {
+            siloEls.newName.value = "";
+            siloEls.newLength.value = "";
+            siloEls.newDiameter.value = "";
+            siloEls.newCapacity.value = "";
+        }
+
+        function validateSiloDefinition() {
+            const name = cleanSiloName(siloEls.newName.value);
+            const length = fmtNum(siloEls.newLength.value);
+            const diameter = fmtNum(siloEls.newDiameter.value);
+            const capacity = fmtNum(siloEls.newCapacity.value);
+
+            if (!name) return [null, "يرجى إدخال اسم السايلو."];
+            if (length <= 0) return [null, "يرجى إدخال طول صحيح."];
+            if (diameter <= 0) return [null, "يرجى إدخال قطر صحيح."];
+            if (capacity <= 0) return [null, "يرجى إدخال سعة صحيحة."];
+
+            return [{ name, length, diameter, capacity }, ""];
+        }
+
+        async function addSiloDefinition() {
+            const [record, message] = validateSiloDefinition();
+            if (!record) {
+                setStatus(siloEls.registryStatus, message, true);
+                showToast(message, "err");
+                return;
+            }
+
+            const exists = registeredSilos.some((row) => cleanSiloName(row.name).toLowerCase() === record.name.toLowerCase());
+            if (exists) {
+                setStatus(siloEls.registryStatus, "هذا الاسم مسجل مسبقاً. اختر اسم آخر.", true);
+                showToast("اسم السايلو موجود مسبقاً.", "err");
+                return;
+            }
+
+            siloEls.addSiloBtn.disabled = true;
+            siloEls.addSiloBtn.textContent = "جاري الحفظ...";
+            try {
+                await addDoc(collection(db, SILO_REGISTRY_COLLECTION), {
+                    ...record,
+                    createdAt: serverTimestamp(),
+                    createdAtMs: Date.now()
+                });
+                clearSiloRegistryInputs();
+                setStatus(siloEls.registryStatus, "تم تسجيل السايلو.");
+                showToast("تم تسجيل سايلو جديد.", "ok");
+            } catch (error) {
+                console.error(error);
+                setStatus(siloEls.registryStatus, "فشل تسجيل السايلو.", true);
+                showToast("فشل تسجيل السايلو.", "err");
+            } finally {
+                siloEls.addSiloBtn.disabled = false;
+                siloEls.addSiloBtn.textContent = "تسجيل السايلو";
+            }
+        }
+
+        async function deleteSiloDefinition(id) {
+            try {
+                await deleteDoc(doc(db, SILO_REGISTRY_COLLECTION, id));
+                setStatus(siloEls.registryStatus, "تم حذف السايلو من السجل.");
+                showToast("تم حذف السايلو.", "ok");
+            } catch (error) {
+                console.error(error);
+                setStatus(siloEls.registryStatus, "تعذر حذف السايلو.", true);
+                showToast("تعذر حذف السايلو.", "err");
+            }
+        }
+
+        function syncSiloUnitByMaterial() {
+            const isStone = siloEls.materialType.value === "stone";
+            siloEls.unit.value = isStone ? "kg" : "l";
+        }
+
+        async function addSiloMovement() {
+            const siloName = cleanSiloName(siloEls.name.value);
+            if (!siloName) {
+                setStatus(siloEls.status, "يرجى تسجيل سايلو أولاً.", true);
+                showToast("سجّل سايلو أولاً.", "err");
+                return;
+            }
+
+            const qty = fmtNum(siloEls.qty.value);
+            if (qty <= 0) {
+                setStatus(siloEls.status, "يرجى إدخال كمية صحيحة.", true);
+                showToast("أدخل كمية صحيحة.", "err");
+                return;
+            }
+
+            siloEls.addBtn.disabled = true;
+            siloEls.addBtn.textContent = "جاري الحفظ...";
+
+            try {
+                const materialType = siloEls.materialType.value;
+                const materialName = MATERIALS[materialType]?.label || "أخرى";
+                await addDoc(collection(db, SILO_COLLECTION), {
+                    siloName,
+                    movementType: siloEls.movementType.value,
+                    materialType,
+                    materialName,
+                    qty,
+                    unit: siloEls.unit.value,
+                    createdAt: serverTimestamp(),
+                    createdAtMs: Date.now()
+                });
+                siloEls.qty.value = "";
+                setStatus(siloEls.status, "تم حفظ الحركة.");
+                showToast("تم حفظ حركة سايلو.", "ok");
+            } catch (error) {
+                console.error(error);
+                setStatus(siloEls.status, "فشل حفظ الحركة.", true);
+                showToast("فشل حفظ الحركة.", "err");
+            } finally {
+                siloEls.addBtn.disabled = false;
+                siloEls.addBtn.textContent = "إضافة حركة";
+            }
+        }
+
+        async function deleteSiloMovement(id) {
+            try {
+                await deleteDoc(doc(db, SILO_COLLECTION, id));
+                setStatus(siloEls.status, "تم حذف الحركة.");
+                showToast("تم حذف الحركة.", "ok");
+            } catch (error) {
+                console.error(error);
+                setStatus(siloEls.status, "تعذر حذف الحركة.", true);
+                showToast("تعذر حذف الحركة.", "err");
+            }
+        }
+
+        function exportMaterialsCsv() {
+            const rows = getFilteredMaterialRows().map((row) => {
+                const d = rowDate(row);
+                return [
+                    d ? d.toLocaleString("ar-EG") : "-",
+                    row.materialName || "",
+                    fmtNum(row.inWeight),
+                    fmtNum(row.outWeight),
+                    fmtNum(row.netWeight),
+                    row.conversionRate == null ? "-" : fmtNum(row.conversionRate),
+                    fmtNum(row.finalValue),
+                    row.unit || ""
+                ];
+            });
+
+            downloadCsv(
+                "materials.csv",
+                ["التاريخ", "المادة", "الدخول", "الخروج", "الصافي", "المعدل", "الناتج", "الوحدة"],
+                rows
+            );
+            showToast("تم تصدير سجل المواد.", "ok");
+        }
+
+        function exportReportCsv() {
+            const rows = getFilteredReportRows().map((row) => {
+                const d = rowDate(row);
+                return [
+                    d ? d.toLocaleString("ar-EG") : "-",
+                    row.materialName || "",
+                    fmtNum(row.netWeight),
+                    fmtNum(row.finalValue),
+                    row.unit || ""
+                ];
+            });
+
+            downloadCsv(
+                "report.csv",
+                ["التاريخ", "المادة", "الصافي (كغ)", "الناتج", "الوحدة"],
+                rows
+            );
+            showToast("تم تصدير التقرير.", "ok");
+        }
+
+        function exportReportPdf() {
+            const rows = getFilteredReportRows();
+            if (!rows.length) {
+                setStatus(reportEls.status, "لا يوجد بيانات لتصدير PDF.", true);
+                showToast("لا يوجد بيانات للتصدير.", "err");
+                return;
+            }
+
+            let totalNet = 0;
+            let totalLiters = 0;
+            let totalStone = 0;
+            const bodyHtml = rows.map((row, i) => {
+                totalNet += fmtNum(row.netWeight);
+                if (row.unit === "لتر") totalLiters += fmtNum(row.finalValue);
+                if (row.materialType === "stone") totalStone += fmtNum(row.netWeight);
+                const d = rowDate(row);
+                return `
+                    <tr>
+                        <td>${i + 1}</td>
+                        <td>${esc(d ? d.toLocaleString("ar-EG") : "-")}</td>
+                        <td>${esc(row.materialName || "-")}</td>
+                        <td>${fmtNum(row.netWeight)}</td>
+                        <td>${fmtNum(row.finalValue)}</td>
+                        <td>${esc(row.unit || "-")}</td>
+                    </tr>
+                `;
+            }).join("");
+
+            const generatedAt = new Date().toLocaleString("ar-EG");
+            const popup = window.open("", "_blank", "width=1024,height=720,noopener,noreferrer");
+            if (!popup) {
+                setStatus(reportEls.status, "المتصفح منع فتح نافذة التصدير. اسمح بالنوافذ المنبثقة.", true);
+                showToast("تعذر فتح نافذة PDF.", "err");
+                return;
+            }
+
+            popup.document.write(`
+                <!DOCTYPE html>
+                <html lang="ar" dir="rtl">
+                <head>
+                    <meta charset="UTF-8">
+                    <title>تقرير المواد الأولية</title>
+                    <style>
+                        @page { size: A4 landscape; margin: 12mm; }
+                        * { box-sizing: border-box; }
+                        body { font-family: Tahoma, Arial, sans-serif; color: #0b2440; }
+                        h1 { margin: 0 0 4px; font-size: 24px; }
+                        p { margin: 0 0 14px; color: #355071; }
+                        .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+                        .stat { border: 1px solid #b5c9e8; border-radius: 8px; padding: 8px; text-align: center; }
+                        .label { font-size: 12px; color: #355071; margin-bottom: 3px; }
+                        .value { font-size: 20px; font-weight: 700; }
+                        table { width: 100%; border-collapse: collapse; }
+                        th, td { border: 1px solid #b5c9e8; padding: 8px; text-align: center; font-size: 14px; }
+                        th { background: #e7f0ff; }
+                    </style>
+                </head>
+                <body>
+                    <h1>تقرير المواد الأولية</h1>
+                    <p>تاريخ التصدير: ${esc(generatedAt)} | عدد السجلات: ${rows.length}</p>
+                    <div class="stats">
+                        <div class="stat"><div class="label">عدد السجلات</div><div class="value">${rows.length}</div></div>
+                        <div class="stat"><div class="label">إجمالي الصافي (كغ)</div><div class="value">${fmtNum(totalNet)}</div></div>
+                        <div class="stat"><div class="label">إجمالي السوائل (لتر)</div><div class="value">${fmtNum(totalLiters)}</div></div>
+                        <div class="stat"><div class="label">إجمالي الحجر (كغ)</div><div class="value">${fmtNum(totalStone)}</div></div>
+                    </div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>م</th>
+                                <th>التاريخ</th>
+                                <th>المادة</th>
+                                <th>الصافي (كغ)</th>
+                                <th>الناتج</th>
+                                <th>الوحدة</th>
+                            </tr>
+                        </thead>
+                        <tbody>${bodyHtml}</tbody>
+                    </table>
+                </body>
+                </html>
+            `);
+            popup.document.close();
+            popup.focus();
+            setTimeout(() => popup.print(), 180);
+            setStatus(reportEls.status, "تم تجهيز ملف PDF للطباعة.");
+            showToast("تم تجهيز تصدير التقرير PDF.", "ok");
+        }
+
+        function exportSilosCsv() {
+            const rows = getFilteredSiloRows().map((row) => {
+                const d = rowDate(row);
+                return [
+                    d ? d.toLocaleString("ar-EG") : "-",
+                    row.siloName || "",
+                    resolveMaterialName(row),
+                    movementText(row.movementType),
+                    fmtNum(row.qty),
+                    unitText(row.unit)
+                ];
+            });
+
+            downloadCsv(
+                "silos.csv",
+                ["التاريخ", "السايلو", "المادة", "الحركة", "الكمية", "الوحدة"],
+                rows
+            );
+            showToast("تم تصدير حركات السايلوهات.", "ok");
+        }
+
+        function exportSilosPdf() {
+            const rows = getFilteredSiloRows();
+            if (!rows.length) {
+                setStatus(siloEls.status, "لا يوجد بيانات لتصدير PDF.", true);
+                showToast("لا يوجد بيانات لتصدير PDF.", "err");
+                return;
+            }
+
+            const generatedAt = new Date().toLocaleString("ar-EG");
+            const bodyHtml = rows.map((row, i) => {
+                const d = rowDate(row);
+                return `
+                    <tr>
+                        <td>${i + 1}</td>
+                        <td>${esc(d ? d.toLocaleString("ar-EG") : "-")}</td>
+                        <td>${esc(row.siloName || "-")}</td>
+                        <td>${esc(resolveMaterialName(row))}</td>
+                        <td>${movementText(row.movementType)}</td>
+                        <td>${fmtNum(row.qty)}</td>
+                        <td>${unitText(row.unit)}</td>
+                    </tr>
+                `;
+            }).join("");
+
+            const popup = window.open("", "_blank", "width=1024,height=720,noopener,noreferrer");
+            if (!popup) {
+                setStatus(siloEls.status, "المتصفح منع فتح نافذة التصدير. اسمح بالنوافذ المنبثقة.", true);
+                showToast("تعذر فتح نافذة PDF.", "err");
+                return;
+            }
+
+            popup.document.write(`
+                <!DOCTYPE html>
+                <html lang="ar" dir="rtl">
+                <head>
+                    <meta charset="UTF-8">
+                    <title>تقرير السايلوهات</title>
+                    <style>
+                        @page { size: A4 landscape; margin: 12mm; }
+                        * { box-sizing: border-box; }
+                        body { font-family: Tahoma, Arial, sans-serif; color: #0b2440; }
+                        h1 { margin: 0 0 4px; font-size: 24px; }
+                        p { margin: 0 0 14px; color: #355071; }
+                        table { width: 100%; border-collapse: collapse; }
+                        th, td { border: 1px solid #b5c9e8; padding: 8px; text-align: center; font-size: 14px; }
+                        th { background: #e7f0ff; }
+                    </style>
+                </head>
+                <body>
+                    <h1>سجل حركات السايلوهات</h1>
+                    <p>تاريخ التصدير: ${esc(generatedAt)} | عدد السجلات: ${rows.length}</p>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>م</th>
+                                <th>التاريخ</th>
+                                <th>السايلو</th>
+                                <th>المادة</th>
+                                <th>الحركة</th>
+                                <th>الكمية</th>
+                                <th>الوحدة</th>
+                            </tr>
+                        </thead>
+                        <tbody>${bodyHtml}</tbody>
+                    </table>
+                </body>
+                </html>
+            `);
+            popup.document.close();
+            popup.focus();
+            setTimeout(() => popup.print(), 180);
+            setStatus(siloEls.status, "تم تجهيز ملف PDF للطباعة.");
+            showToast("تم تجهيز تصدير PDF.", "ok");
+        }
+
+        function bindEvents() {
+            document.querySelectorAll("[data-view]").forEach((btn) => {
+                btn.addEventListener("click", () => setView(btn.dataset.view));
+            });
+
+            materialEls.type.addEventListener("change", syncMaterialUi);
+            materialEls.inW.addEventListener("input", recalcMaterial);
+            materialEls.outW.addEventListener("input", recalcMaterial);
+            materialEls.rate.addEventListener("input", recalcMaterial);
+            materialEls.addBtn.addEventListener("click", addMaterialRecord);
+            materialEls.clearInputsBtn.addEventListener("click", clearMaterialInputs);
+            materialEls.search.addEventListener("input", renderMaterials);
+            materialEls.unitFilter.addEventListener("change", renderMaterials);
+            materialEls.exportBtn.addEventListener("click", exportMaterialsCsv);
+            materialEls.ratePresetsWrap.addEventListener("click", (e) => {
+                const btn = e.target.closest(".rate-preset");
+                if (!btn || materialEls.rate.disabled) return;
+                materialEls.rate.value = btn.getAttribute("data-rate") || "";
+                recalcMaterial();
+            });
+            materialEls.body.addEventListener("click", (e) => {
+                const btn = e.target.closest("button[data-material-id]");
+                if (!btn) return;
+                deleteMaterialRecord(btn.getAttribute("data-material-id"));
+            });
+            [materialEls.otherName, materialEls.inW, materialEls.outW, materialEls.rate].forEach((input) => {
+                input.addEventListener("keydown", (e) => {
+                    if (e.key === "Enter") addMaterialRecord();
+                });
+            });
+
+            reportEls.materialFilter.addEventListener("change", renderReport);
+            reportEls.from.addEventListener("change", renderReport);
+            reportEls.to.addEventListener("change", renderReport);
+            reportEls.exportBtn.addEventListener("click", exportReportCsv);
+            reportEls.exportPdfBtn.addEventListener("click", exportReportPdf);
+            reportEls.reset.addEventListener("click", () => {
+                reportEls.materialFilter.value = "all";
+                reportEls.from.value = "";
+                reportEls.to.value = "";
+                renderReport();
+            });
+
+            siloEls.addSiloBtn.addEventListener("click", addSiloDefinition);
+            siloEls.clearSiloInputsBtn.addEventListener("click", clearSiloRegistryInputs);
+            siloEls.registryBody.addEventListener("click", (e) => {
+                const btn = e.target.closest("button[data-silo-def-id]");
+                if (!btn) return;
+                deleteSiloDefinition(btn.getAttribute("data-silo-def-id"));
+            });
+            [siloEls.newName, siloEls.newLength, siloEls.newDiameter, siloEls.newCapacity].forEach((input) => {
+                input.addEventListener("keydown", (e) => {
+                    if (e.key === "Enter") addSiloDefinition();
+                });
+            });
+
+            siloEls.addBtn.addEventListener("click", addSiloMovement);
+            siloEls.materialType.addEventListener("change", syncSiloUnitByMaterial);
+            siloEls.calcName.addEventListener("change", recalcSiloQuantity);
+            siloEls.fillMeters.addEventListener("input", recalcSiloQuantity);
+            siloEls.search.addEventListener("input", renderSiloTable);
+            siloEls.movementFilter.addEventListener("change", renderSiloTable);
+            siloEls.exportBtn.addEventListener("click", exportSilosCsv);
+            siloEls.exportPdfBtn.addEventListener("click", exportSilosPdf);
+            siloEls.body.addEventListener("click", (e) => {
+                const btn = e.target.closest("button[data-silo-id]");
+                if (!btn) return;
+                deleteSiloMovement(btn.getAttribute("data-silo-id"));
+            });
+
+            document.addEventListener("keydown", (e) => {
+                if (!(e.altKey && !e.ctrlKey && !e.metaKey)) return;
+                if (e.key === "1") setView("home");
+                if (e.key === "2") setView("materials");
+                if (e.key === "3") setView("report");
+                if (e.key === "4") setView("silos");
+            });
+        }
+
+        function initFirebase() {
+            try {
+                const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+                db = getFirestore(app);
+
+                onSnapshot(query(collection(db, SILO_REGISTRY_COLLECTION), orderBy("createdAt", "desc")), (snap) => {
+                    registeredSilos = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+                    renderSiloRegistry();
+                    renderSiloBalances();
+                    updateHomeMetrics();
+                    setStatus(siloEls.registryStatus, `عدد السايلوهات المسجلة: ${registeredSilos.length}`);
+                }, (error) => {
+                    console.error(error);
+                    setStatus(siloEls.registryStatus, "فشل قراءة سجل السايلوهات من Firebase.", true);
+                });
+
+                onSnapshot(query(collection(db, MATERIAL_COLLECTION), orderBy("createdAt", "desc")), (snap) => {
+                    materialRows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+                    materialRows.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+                    renderMaterials();
+                    renderReport();
+                    updateHomeMetrics();
+                    setStatus(homeFirebaseStatus, "متصل بـ Firebase بنجاح.");
+                }, (error) => {
+                    console.error(error);
+                    setStatus(homeFirebaseStatus, "فشل قراءة بيانات المواد من Firebase.", true);
+                });
+
+                onSnapshot(query(collection(db, SILO_COLLECTION), orderBy("createdAt", "desc")), (snap) => {
+                    siloRows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+                    siloRows.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+                    renderSiloBalances();
+                    renderSiloTable();
+                    updateHomeMetrics();
+                }, (error) => {
+                    console.error(error);
+                    setStatus(siloEls.status, "فشل قراءة بيانات السايلوهات من Firebase.", true);
+                });
+
+            } catch (error) {
+                console.error(error);
+                setStatus(homeFirebaseStatus, "فشل تهيئة Firebase. تحقق من الإعدادات.", true);
+            }
+        }
+
+        bindEvents();
+        syncMaterialUi();
+        syncSiloUnitByMaterial();
+        renderMaterials();
+        renderReport();
+        renderSiloRegistry();
+        renderSiloBalances();
+        renderSiloTable();
+        updateHomeMetrics();
+        setStatus(materialEls.status, "النموذج جاهز للإدخال.");
+        setStatus(reportEls.status, "يعرض البيانات مباشرة من Firebase.");
+        setStatus(siloEls.status, "أضف حركة جديدة للسايلو.");
+        setStatus(siloEls.registryStatus, "سجّل السايلوهات ليظهروا في الحركات.");
+        setView("home");
+        initFirebase();
+    </script>
+</body>
+</html>

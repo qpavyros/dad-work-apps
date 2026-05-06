@@ -1,0 +1,1579 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام إدارة صيانة المحركات</title>
+    <!-- Tailwind CSS (CDN for quick setup/mobile-first) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#1e3a8a',
+                        secondary: '#3b82f6',
+                        accent: '#f59e0b',
+                        dark: '#0f172a',
+                        light: '#f8fafc'
+                    },
+                    fontFamily: {
+                        sans: ['Cairo', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts: Cairo (Arabic specialized) -->
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- html2pdf for PDF export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    
+    <style>
+        body { font-family: 'Cairo', sans-serif; background-color: #f1f5f9; }
+        .glass { background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.3); }
+        .hidden-view { display: none !important; }
+        .card-hover { transition: all 0.3s ease; }
+        .card-hover:hover { transform: translateY(-4px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); }
+        .print-hide { /* Used later by JS for PDF export */ }
+        .engine-card-dragging { opacity: 0.45; transform: scale(0.98); }
+        .engine-card-drop-target { border-color: #3b82f6 !important; box-shadow: 0 0 0 2px rgba(59,130,246,0.15); }
+    </style>
+
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#2196F3">
+</head>
+
+<body class="text-slate-800">
+
+    <!-- Top Navigation Bar -->
+    <nav class="bg-primary text-white shadow-xl sticky top-0 z-40">
+        <div class="container mx-auto px-4 py-4 flex justify-between items-center">
+            <h1 class="text-2xl font-bold flex items-center cursor-pointer hover:text-blue-100 transition-colors" onclick="navigateTo('dashboard')">
+                <i class="fa-solid fa-gears ml-3 text-secondary"></i> صيانة المحركات
+            </h1>
+            <div class="flex items-center gap-2">
+                <span id="sync-status" class="hidden sm:inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-white/20 text-blue-50 border border-white/30">
+                    <i class="fa-solid fa-circle-notch fa-spin ml-1 text-[10px]"></i> جارٍ تهيئة المزامنة...
+                </span>
+                <button onclick="openModal('backup-modal')" class="bg-indigo-500 hover:bg-indigo-600 px-4 py-2 rounded-xl text-sm font-semibold shadow transition-all flex items-center">
+                    <i class="fa-solid fa-database ml-2"></i> نسخة احتياطية
+                </button>
+                <button id="nav-import-btn" onclick="openModal('import-csv-modal')" class="bg-emerald-500 hover:bg-emerald-600 px-4 py-2 rounded-xl text-sm font-semibold shadow transition-all flex items-center">
+                    <i class="fa-solid fa-file-import ml-2"></i> استيراد CSV
+                </button>
+                <button id="nav-add-btn" onclick="openModal('add-engine-modal')" class="bg-secondary hover:bg-blue-600 px-4 py-2 rounded-xl text-sm font-semibold shadow transition-all flex items-center">
+                    <i class="fa-solid fa-plus ml-2"></i> إضافة محرك
+                </button>
+            </div>
+        </div>
+        <div class="sm:hidden px-4 pb-3">
+            <span id="sync-status-mobile" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-white/20 text-blue-50 border border-white/30 w-full justify-center">
+                <i class="fa-solid fa-circle-notch fa-spin ml-1 text-[10px]"></i> جارٍ تهيئة المزامنة...
+            </span>
+        </div>
+    </nav>
+
+    <main class="container mx-auto px-4 py-8 max-w-5xl">
+
+        <!-- ==================== VIEW 1: DASHBOARD ==================== -->
+        <div id="view-dashboard" class="view-section transition-all duration-300">
+            <div class="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
+                <h2 class="text-2xl font-bold text-slate-800 border-r-4 border-secondary pr-3 py-1">قائمة المحركات</h2>
+                
+                <div class="relative w-full md:w-72">
+                    <input type="text" id="search-engine" placeholder="البحث بالاسم أو الرقم..." class="w-full pl-4 pr-10 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-secondary focus:border-transparent bg-white shadow-sm" oninput="filterEngines()">
+                    <i class="fa-solid fa-search absolute right-3.5 top-3.5 text-slate-400"></i>
+                </div>
+            </div>
+
+            <div id="engines-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Javascript will render cards here -->
+            </div>
+            
+            <div id="no-engines" class="text-center py-20 hidden">
+                <div class="inline-flex items-center justify-center w-24 h-24 rounded-full bg-blue-50 text-blue-200 mb-6 mx-auto">
+                    <i class="fa-solid fa-toolbox text-5xl"></i>
+                </div>
+                <h3 class="text-2xl font-bold text-slate-700 mb-2">لا توجد محركات</h3>
+                <p class="text-slate-500 mb-6">قم بإضافة محركك الأول لبدء تسجيل عمليات الصيانة.</p>
+                <button onclick="openModal('add-engine-modal')" class="bg-primary hover:bg-blue-800 text-white px-6 py-2.5 rounded-xl font-bold shadow-md transition-all">إضافة محرك الآن</button>
+            </div>
+        </div>
+
+
+        <!-- ==================== VIEW 2: ENGINE PROFILE ==================== -->
+        <div id="view-engine-profile" class="view-section hidden-view transition-all duration-300">
+            
+            <button onclick="navigateTo('dashboard')" class="text-slate-500 hover:text-primary mb-6 flex items-center transition-all bg-white px-4 py-2 rounded-lg shadow-sm border border-slate-100 hover:bg-slate-50 w-fit">
+                <i class="fa-solid fa-arrow-right ml-2"></i> عودة للقائمة
+            </button>
+
+            <!-- Smart Alert Banner -->
+            <div id="smart-alert-banner" class="hidden mb-6 bg-red-50 border-r-4 border-red-500 rounded-lg p-4 shadow-sm flex items-start justify-between">
+                <div class="flex items-start">
+                    <div class="bg-red-100 p-2 rounded-full text-red-500 ml-4">
+                        <i class="fa-solid fa-triangle-exclamation text-xl animate-pulse"></i>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-red-700 text-lg mb-1">تنبيه الصيانة الدورية!</h4>
+                        <p class="text-red-600 text-sm" id="smart-alert-text">هذا المحرك تجاوز الحد المسموح به ويحتاج لصيانة فورية.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Profile Info Card -->
+            <div class="glass rounded-2xl shadow-lg p-6 md:p-8 mb-8 relative overflow-hidden border border-slate-100">
+                <div class="absolute top-0 right-0 w-2 h-full bg-gradient-to-b from-primary to-secondary"></div>
+                
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+                    <div>
+                        <div class="flex items-center gap-3 mb-2">
+                            <span class="bg-blue-100 text-primary p-2 flex items-center justify-center rounded-lg">
+                                <i class="fa-solid fa-gears text-xl"></i>
+                            </span>
+                            <h3 class="text-2xl font-extrabold text-slate-800" id="profile-engine-name">...</h3>
+                        </div>
+                        <p class="text-sm text-slate-500 mb-2">الاسم الحركي: <strong id="profile-engine-alias" class="text-slate-700 bg-slate-100 px-2 py-0.5 rounded">---</strong></p>
+                        <p class="text-slate-500 flex items-center gap-2"><i class="fa-solid fa-hashtag text-xs"></i> رقم التسلسل: <strong id="profile-engine-serial" class="text-slate-700 bg-slate-100 px-2 py-0.5 rounded">...</strong></p>
+                    </div>
+                    <div class="flex gap-2 w-full md:w-auto">
+                        <button onclick="editEngine()" class="border border-slate-200 bg-white hover:bg-blue-50 text-slate-700 px-3 py-2.5 rounded-xl transition-all shadow-sm font-semibold text-sm flex justify-center items-center" title="تعديل معلومات المحرك">
+                            <i class="fa-solid fa-pen text-blue-500"></i>
+                        </button>
+                        <button onclick="exportToPDF()" class="flex-1 md:flex-none border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 px-4 py-2.5 rounded-xl transition-all shadow-sm font-semibold text-sm flex justify-center items-center">
+                            <i class="fa-regular fa-file-pdf ml-2 text-red-500"></i> تصدير PDF
+                        </button>
+                        <button onclick="openModal('add-maintenance-modal')" class="flex-1 md:flex-none bg-accent hover:bg-yellow-600 text-white px-5 py-2.5 rounded-xl transition-all shadow-md font-bold text-sm flex justify-center items-center">
+                            <i class="fa-solid fa-wrench ml-2"></i> تسجيل صيانة
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Consumables Specs Grid -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 border-t border-slate-100 pt-6">
+                    <div class="bg-white rounded-xl p-4 border border-slate-100 shadow-sm flex items-center justify-between">
+                        <div>
+                            <h6 class="text-xs font-bold text-slate-400 mb-1 tracking-wide">فلتر زيت</h6>
+                            <p class="font-bold text-lg text-slate-800" id="profile-filter-oil" dir="ltr">---</p>
+                        </div>
+                        <div class="text-amber-500/20 text-4xl"><i class="fa-solid fa-oil-can"></i></div>
+                    </div>
+                    <div class="bg-white rounded-xl p-4 border border-slate-100 shadow-sm flex items-center justify-between">
+                         <div>
+                            <h6 class="text-xs font-bold text-slate-400 mb-1 tracking-wide">فلتر مازوت</h6>
+                            <p class="font-bold text-lg text-slate-800" id="profile-filter-diesel" dir="ltr">---</p>
+                        </div>
+                        <div class="text-emerald-500/20 text-4xl"><i class="fa-solid fa-gas-pump"></i></div>
+                    </div>
+                    <div class="bg-white rounded-xl p-4 border border-slate-100 shadow-sm flex items-center justify-between">
+                         <div>
+                            <h6 class="text-xs font-bold text-slate-400 mb-1 tracking-wide">فلتر هواء</h6>
+                            <p class="font-bold text-lg text-slate-800" id="profile-filter-air" dir="ltr">---</p>
+                        </div>
+                        <div class="text-cyan-500/20 text-4xl"><i class="fa-solid fa-wind"></i></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Maintenance Log Controls & Table -->
+            <div id="print-area">
+                <div class="flex flex-col sm:flex-row justify-between items-center mb-5 gap-3">
+                    <h3 class="text-xl font-bold text-slate-800 flex items-center">
+                        <i class="fa-solid fa-clock-rotate-left ml-2 text-primary opacity-70"></i> سجل صيانة المحرك
+                    </h3>
+                    
+                    <div class="flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border border-slate-200 shadow-sm print-hide">
+                        <i class="fa-solid fa-sort text-slate-400"></i>
+                        <select id="sort-order" onchange="renderMaintenanceLog()" class="bg-transparent focus:outline-none text-sm font-semibold text-slate-600">
+                            <option value="asc">من الأقدم للأحدث</option>
+                            <option value="desc">من الأحدث للأقدم</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-right border-collapse whitespace-nowrap">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-500 border-b border-slate-200 text-sm">
+                                    <th class="p-4 font-bold">التاريخ</th>
+                                    <th class="p-4 font-bold text-center border-r border-slate-100">زيت</th>
+                                    <th class="p-4 font-bold text-center border-r border-slate-100">ف. زيت</th>
+                                    <th class="p-4 font-bold text-center border-r border-slate-100">ف. مازوت</th>
+                                    <th class="p-4 font-bold text-center border-r border-slate-100">ف. هواء</th>
+                                    <th class="p-4 font-bold text-left border-r border-slate-100 bg-slate-100">العداد (H/Km)</th>
+                                    <th class="p-4 font-bold border-r border-slate-100 w-full">الملاحظات</th>
+                                    <th class="p-4 font-bold text-center border-r border-slate-100 print-hide">إجراء</th>
+                                </tr>
+                            </thead>
+                            <tbody id="maintenance-table-body" class="divide-y divide-slate-100">
+                                <!-- JS inserts rows here -->
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <div id="no-maintenance" class="text-center py-12 hidden">
+                        <div class="text-slate-300 mb-3"><i class="fa-regular fa-calendar-xmark text-4xl"></i></div>
+                        <p class="text-slate-500 font-semibold">لم يتم تسجيل أي عمليات صيانة حتى الآن.</p>
+                    </div>
+                </div>
+                
+                <div class="mt-4 text-xs text-slate-400 text-center" id="pdf-footer-hidden" style="display:none;">
+                    تم التوليد بواسطة نظام إدارة الصيانة - <span dir="ltr">${new Date().toLocaleDateString('ar-EG')}</span>
+                </div>
+            </div>
+            
+        </div>
+    </main>
+
+    <!-- ==================== MODALS ==================== -->
+
+    <!-- Modal 1: Add Engine -->
+    <div id="add-engine-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex flex-col items-center justify-end sm:justify-center backdrop-blur-sm transition-opacity opacity-0 px-0 sm:px-4 pb-0 sm:pb-0">
+        <div class="bg-white rounded-t-3xl sm:rounded-2xl w-full max-w-lg shadow-2xl transform transition-all translate-y-full sm:translate-y-0 sm:scale-95 duration-300" id="add-engine-modal-content">
+            <div class="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50 rounded-t-3xl sm:rounded-t-2xl">
+                <h3 class="text-xl font-bold text-slate-800"><i class="fa-solid fa-plus-circle ml-2 text-secondary"></i>إضافة محرك جديد</h3>
+                <button type="button" onclick="closeModal('add-engine-modal')" class="w-8 h-8 flex items-center justify-center rounded-full bg-slate-200 text-slate-500 hover:bg-red-100 hover:text-red-500 transition-colors">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <form id="add-engine-form" class="p-6 overflow-y-auto max-h-[80vh]" onsubmit="handleEngineSubmit(event)">
+                <div class="space-y-5">
+                    <!-- General Details -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700 mb-1.5 flex justify-between">الاسم / الرمز <span class="text-red-500">*</span></label>
+                            <input type="text" id="engine-name" required placeholder="مثال: Generator 1" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-secondary focus:bg-white transition-colors" dir="auto">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700 mb-1.5">الاسم الحركي</label>
+                            <input type="text" id="engine-alias" placeholder="مثال: محرك الليل" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-secondary focus:bg-white transition-colors" dir="auto">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-1 gap-4">
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700 mb-1.5">الرقم التسلسلي</label>
+                            <input type="text" id="engine-serial" placeholder="SN-..." class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-secondary focus:bg-white transition-colors" dir="ltr">
+                        </div>
+                    </div>
+                    
+                    <!-- Filters Data -->
+                    <div class="bg-blue-50/50 border border-blue-100 rounded-xl p-4">
+                        <h4 class="text-sm font-bold text-primary mb-4 flex items-center border-b border-blue-100 pb-2">
+                            <i class="fa-solid fa-cogs ml-2"></i> أرقام قطع الغيار
+                        </h4>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">فلتر الزيت</label>
+                                <input type="text" id="eng-filter-oil" placeholder="رقم الموديل" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-secondary" dir="ltr">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">فلتر المازوت</label>
+                                <input type="text" id="eng-filter-diesel" placeholder="رقم الموديل" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-secondary" dir="ltr">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">فلتر الهواء</label>
+                                <input type="text" id="eng-filter-air" placeholder="رقم الموديل" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-secondary" dir="ltr">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Alert configs -->
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-1.5">فترة تغيير الزيت (تنبيه ذكي)</label>
+                        <div class="relative">
+                            <input type="number" id="eng-alert-limit" placeholder="مثال: 250" class="w-full pl-16 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-accent focus:bg-white transition-colors" dir="ltr">
+                            <span class="absolute left-4 top-2.5 text-slate-400 font-bold text-sm">H/Km</span>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-1"><i class="fa-solid fa-circle-info ml-1"></i> سيضيء المحرك باللون الأحمر إذا تجاوز هذا الحد منذ آخر غيار زيت.</p>
+                    </div>
+                </div>
+                
+                <div class="mt-8 flex gap-3 pt-4 border-t border-slate-100">
+                    <button type="submit" class="flex-1 bg-primary text-white py-3 rounded-xl font-bold text-lg hover:bg-blue-800 shadow-lg shadow-blue-500/30 transition-all">
+                        حــــــفــــــظ
+                    </button>
+                    <button type="button" onclick="closeModal('add-engine-modal')" class="px-6 bg-slate-100 text-slate-600 py-3 rounded-xl font-bold hover:bg-slate-200 transition-all">إلغاء</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Import CSV -->
+    <div id="import-csv-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex flex-col items-center justify-end sm:justify-center backdrop-blur-sm transition-opacity opacity-0 px-0 sm:px-4 pb-0 sm:pb-0">
+        <div class="bg-white rounded-t-3xl sm:rounded-2xl w-full max-w-lg shadow-2xl transform transition-all translate-y-full sm:translate-y-0 sm:scale-95 duration-300" id="import-csv-modal-content">
+            <div class="p-6 border-b border-slate-100 flex justify-between items-center bg-emerald-50 rounded-t-3xl sm:rounded-t-2xl">
+                <h3 class="text-xl font-bold text-slate-800"><i class="fa-solid fa-file-import ml-2 text-emerald-600"></i>استيراد بيانات CSV</h3>
+                <button type="button" onclick="closeModal('import-csv-modal')" class="w-8 h-8 flex items-center justify-center rounded-full bg-slate-200 text-slate-500 hover:bg-red-100 hover:text-red-500 transition-colors">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div class="p-6 overflow-y-auto max-h-[80vh]">
+                <div class="mb-6">
+                    <p class="text-slate-600 text-sm mb-4">
+                        <i class="fa-solid fa-info-circle ml-1 text-emerald-500"></i>
+                        اختر ملف CSV يحتوي على بيانات المحرك وسجلات الصيانة. سيتم حفظ البيانات محليًا فقط.
+                    </p>
+                    
+                    <label class="block w-full">
+                        <div class="border-2 border-dashed border-emerald-300 rounded-xl p-8 text-center hover:bg-emerald-50 transition-colors cursor-pointer">
+                            <i class="fa-solid fa-cloud-arrow-up text-4xl text-emerald-400 mb-3"></i>
+                            <p class="font-bold text-slate-700 mb-1">اضغط لاختيار ملف CSV</p>
+                            <p class="text-xs text-slate-500">أو اسحب الملف وأفلته هنا</p>
+                        </div>
+                        <input type="file" id="csv-file-input" accept=".csv" class="hidden" onchange="handleCSVFile(event)">
+                    </label>
+                </div>
+                
+                <div id="import-preview" class="hidden">
+                    <h4 class="font-bold text-slate-700 mb-3 flex items-center">
+                        <i class="fa-solid fa-eye ml-2 text-emerald-500"></i> معاينة البيانات
+                    </h4>
+                    <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 mb-4 max-h-48 overflow-y-auto">
+                        <div id="import-preview-content" class="text-sm text-slate-600"></div>
+                    </div>
+                    
+                    <div class="flex gap-3">
+                        <button onclick="confirmCSVImport()" class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white py-3 rounded-xl font-bold shadow-lg shadow-emerald-500/30 transition-all">
+                            <i class="fa-solid fa-check ml-2"></i> تأكيد الاستيراد
+                        </button>
+                        <button onclick="cancelCSVImport()" class="px-6 bg-slate-100 text-slate-600 py-3 rounded-xl font-bold hover:bg-slate-200 transition-all">إلغاء</button>
+                    </div>
+                </div>
+                
+                <div id="import-result" class="hidden">
+                    <div class="text-center py-6">
+                        <div class="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <i class="fa-solid fa-check text-3xl text-emerald-600"></i>
+                        </div>
+                        <h4 class="font-bold text-xl text-slate-800 mb-2">تم الاستيراد بنجاح!</h4>
+                        <p class="text-slate-600 mb-4" id="import-result-text"></p>
+                        <button onclick="closeModal('import-csv-modal'); navigateTo('dashboard');" class="bg-primary text-white px-6 py-2 rounded-xl font-bold">
+                            عرض المحركات
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Backup -->
+    <div id="backup-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex flex-col items-center justify-end sm:justify-center backdrop-blur-sm transition-opacity opacity-0 px-0 sm:px-4 pb-0 sm:pb-0">
+        <div class="bg-white rounded-t-3xl sm:rounded-2xl w-full max-w-lg shadow-2xl transform transition-all translate-y-full sm:translate-y-0 sm:scale-95 duration-300" id="backup-modal-content">
+            <div class="p-6 border-b border-slate-100 flex justify-between items-center bg-indigo-50 rounded-t-3xl sm:rounded-t-2xl">
+                <h3 class="text-xl font-bold text-slate-800"><i class="fa-solid fa-database ml-2 text-indigo-600"></i>نسخة احتياطية</h3>
+                <button type="button" onclick="closeModal('backup-modal')" class="w-8 h-8 flex items-center justify-center rounded-full bg-slate-200 text-slate-500 hover:bg-red-100 hover:text-red-500 transition-colors">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-5">
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                    <h4 class="font-bold text-slate-800 mb-2"><i class="fa-solid fa-download ml-2 text-indigo-500"></i>تصدير نسخة احتياطية</h4>
+                    <p class="text-sm text-slate-600 mb-3">يحفظ جميع المحركات وسجلات الصيانة في ملف JSON.</p>
+                    <button onclick="exportBackup()" class="w-full bg-indigo-500 hover:bg-indigo-600 text-white py-3 rounded-xl font-bold transition-all">
+                        تنزيل نسخة احتياطية
+                    </button>
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                    <h4 class="font-bold text-slate-800 mb-2"><i class="fa-solid fa-upload ml-2 text-emerald-500"></i>استيراد نسخة احتياطية</h4>
+                    <p class="text-sm text-slate-600 mb-3">سيتم دمج البيانات بدون حذف الموجود.</p>
+                    <label class="block w-full">
+                        <div class="border-2 border-dashed border-emerald-300 rounded-xl p-4 text-center hover:bg-emerald-50 transition-colors cursor-pointer">
+                            <p class="font-semibold text-slate-700">اختر ملف نسخة احتياطية (.json)</p>
+                        </div>
+                        <input type="file" id="backup-file-input" accept=".json,application/json" class="hidden" onchange="handleBackupFile(event)">
+                    </label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 2: Add Maintenance -->
+    <div id="add-maintenance-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex flex-col items-center justify-end sm:justify-center backdrop-blur-sm transition-opacity opacity-0 px-0 sm:px-4 pb-0 sm:pb-0">
+        <div class="bg-white rounded-t-3xl sm:rounded-2xl w-full max-w-lg shadow-2xl transform transition-all translate-y-full sm:translate-y-0 sm:scale-95 duration-300" id="add-maintenance-modal-content">
+            <div class="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50 rounded-t-3xl sm:rounded-t-2xl">
+                <h3 class="text-xl font-bold text-slate-800"><i class="fa-solid fa-wrench ml-2 text-accent"></i>تسجيل عملية صيانة</h3>
+                <button type="button" onclick="closeModal('add-maintenance-modal')" class="w-8 h-8 flex items-center justify-center rounded-full bg-slate-200 text-slate-500 hover:bg-red-100 hover:text-red-500 transition-colors">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            
+            <form id="add-maintenance-form" class="p-6 overflow-y-auto max-h-[80vh]" onsubmit="handleMaintenanceSubmit(event)">
+                <div class="space-y-6">
+                    <!-- Standard Info -->
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700 mb-1.5 flex justify-between">التاريخ <span class="text-red-500">*</span></label>
+                            <input type="date" id="maint-date" required class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-accent focus:bg-white text-sm" dir="ltr">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700 mb-1.5 flex justify-between">العداد (H/Km) <span class="text-slate-400 text-xs">(اختياري)</span></label>
+                            <input type="number" id="maint-counter" placeholder="اتركه فارغًا إذا غير معروف" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-accent focus:bg-white font-bold" dir="ltr">
+                        </div>
+                    </div>
+                    
+                    <!-- Checkboxes Grid for Services -->
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-3">الخدمات التي تم تنفيذها:</label>
+                        <div class="grid grid-cols-2 gap-3">
+                            <label class="flex items-center p-3 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 transition-colors select-none">
+                                <input type="checkbox" id="maint-chk-oil" class="w-5 h-5 text-accent rounded accent-accent">
+                                <span class="mr-3 font-semibold text-slate-700 text-sm">تغيير زيـت محـرك</span>
+                            </label>
+                            <label class="flex items-center p-3 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 transition-colors select-none">
+                                <input type="checkbox" id="maint-chk-filter-oil" class="w-5 h-5 text-accent rounded accent-accent">
+                                <span class="mr-3 font-semibold text-slate-700 text-sm">تغيير فلتر زيت</span>
+                            </label>
+                            <label class="flex items-center p-3 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 transition-colors select-none">
+                                <input type="checkbox" id="maint-chk-filter-diesel" class="w-5 h-5 text-accent rounded accent-accent">
+                                <span class="mr-3 font-semibold text-slate-700 text-sm">تغيير فلتر مازوت</span>
+                            </label>
+                            <label class="flex items-center p-3 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 transition-colors select-none">
+                                <input type="checkbox" id="maint-chk-filter-air" class="w-5 h-5 text-accent rounded accent-accent">
+                                <span class="mr-3 font-semibold text-slate-700 text-sm">تغيير فلتر هواء</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Notes -->
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-1.5">ملاحظات والتكلفة الإجمالية (اختياري)</label>
+                        <textarea id="maint-notes" rows="2" placeholder="أدخل أي ملاحظات إضافية حول عملية الصيانة..." class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-accent focus:bg-white resize-none text-sm"></textarea>
+                    </div>
+                </div>
+                
+                <div class="mt-8 flex gap-3 pt-4 border-t border-slate-100">
+                    <button type="submit" class="flex-1 bg-accent hover:bg-amber-600 text-white py-3 rounded-xl font-bold text-lg shadow-lg shadow-amber-500/30 transition-all">
+                        تسجيل الصيانة
+                    </button>
+                    <button type="button" onclick="closeModal('add-maintenance-modal')" class="px-6 bg-slate-100 text-slate-600 py-3 rounded-xl font-bold hover:bg-slate-200 transition-all">إلغاء</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+
+    <!-- ==================== JAVASCRIPT LOGIC ==================== -->
+    <script>
+        // --- 1. DATA LAYER (localStorage mock for Firebase) ---
+        // structure format matches the Firebase Cloud Firestore design specified in PRD
+        let engines = JSON.parse(localStorage.getItem('mot_engines_v1')) || [];
+        let maintenance = JSON.parse(localStorage.getItem('mot_maints_v1')) || {};
+        let currentEngineId = null;
+        let draggedEngineId = null;
+        
+        function setSyncStatus(state, message = '') {
+            const desktopEl = document.getElementById('sync-status');
+            const mobileEl = document.getElementById('sync-status-mobile');
+            if (!desktopEl && !mobileEl) return;
+            
+            let html = '';
+            let classes = 'hidden sm:inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border ';
+            let mobileClasses = 'inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border w-full justify-center ';
+            
+            if (state === 'syncing') {
+                classes += 'bg-amber-100 text-amber-800 border-amber-200';
+                mobileClasses += 'bg-amber-100 text-amber-800 border-amber-200';
+                html = `<i class="fa-solid fa-rotate fa-spin ml-1 text-[10px]"></i>${message || 'جارٍ المزامنة...'}`;
+            } else if (state === 'ok') {
+                classes += 'bg-emerald-100 text-emerald-800 border-emerald-200';
+                mobileClasses += 'bg-emerald-100 text-emerald-800 border-emerald-200';
+                html = `<i class="fa-solid fa-check ml-1 text-[10px]"></i>${message || 'تمت المزامنة'}`;
+            } else {
+                classes += 'bg-red-100 text-red-800 border-red-200';
+                mobileClasses += 'bg-red-100 text-red-800 border-red-200';
+                html = `<i class="fa-solid fa-triangle-exclamation ml-1 text-[10px]"></i>${message || 'فشل المزامنة'}`;
+            }
+            
+            if (desktopEl) {
+                desktopEl.className = classes;
+                desktopEl.innerHTML = html;
+            }
+            if (mobileEl) {
+                mobileEl.className = mobileClasses;
+                mobileEl.innerHTML = html;
+            }
+        }
+
+        function saveDb() {
+            localStorage.setItem('mot_engines_v1', JSON.stringify(engines));
+            localStorage.setItem('mot_maints_v1', JSON.stringify(maintenance));
+            // Firebase sync enabled
+            if(window.saveToFirebase) {
+                setSyncStatus('syncing');
+                window.saveToFirebase(engines, maintenance);
+            } else {
+                setSyncStatus('error', 'مزامنة Firebase غير جاهزة');
+            }
+        }
+        
+        // Save to localStorage only (no Firebase)
+        function saveDbLocal() {
+            localStorage.setItem('mot_engines_v1', JSON.stringify(engines));
+            localStorage.setItem('mot_maints_v1', JSON.stringify(maintenance));
+        }
+
+        // --- CSV IMPORT LOGIC --- //
+        let pendingImportData = null;
+        
+        function parseCSV(text) {
+            const lines = text.split('\n').filter(l => l.trim());
+            if (lines.length < 2) return null;
+            
+            // Parse header
+            const header = lines[0].split(',').map(h => h.trim().replace(/^\uFEFF/, ''));
+            const rows = [];
+            
+            for (let i = 1; i < lines.length; i++) {
+                const values = parseCSVLine(lines[i]);
+                if (values.length >= header.length) {
+                    const obj = {};
+                    header.forEach((h, idx) => {
+                        obj[h] = (values[idx] || '').trim();
+                    });
+                    rows.push(obj);
+                }
+            }
+            return { header, rows };
+        }
+        
+        function parseCSVLine(line) {
+            const result = [];
+            let current = '';
+            let inQuotes = false;
+            
+            for (let i = 0; i < line.length; i++) {
+                const ch = line[i];
+                if (ch === '"') {
+                    inQuotes = !inQuotes;
+                } else if (ch === ',' && !inQuotes) {
+                    result.push(current);
+                    current = '';
+                } else {
+                    current += ch;
+                }
+            }
+            result.push(current);
+            return result;
+        }
+        
+        function handleCSVFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const text = e.target.result;
+                const parsed = parseCSV(text);
+                
+                if (!parsed || parsed.rows.length === 0) {
+                    alert('لم يتم العثور على بيانات صالحة في الملف');
+                    return;
+                }
+                
+                // Check for optimized format (has is_metadata column)
+                const isOptimizedFormat = parsed.header.includes('is_metadata');
+                
+                let metaRow = null;
+                let dataRows = parsed.rows;
+                
+                if (isOptimizedFormat) {
+                    // Find metadata row (is_metadata = '1')
+                    metaRow = parsed.rows.find(r => r.is_metadata === '1');
+                    dataRows = parsed.rows.filter(r => r.is_metadata !== '1');
+                }
+                
+                // Extract engine info
+                const engineId = metaRow?.engine_id || dataRows[0]?.engine_id || 'UNKNOWN';
+                const engineName = metaRow?.engine_name || engineId.replace('_', ' ');
+                const engineModel = metaRow?.engine_model || '';
+                const enginePower = metaRow?.engine_power || '';
+                const engineSerial = metaRow?.engine_serial || engineId;
+                const alertLimit = parseInt(metaRow?.alert_limit_hours || '250') || 250;
+                
+                // Filter codes from metadata or data
+                const filterCodes = {
+                    oil: metaRow?.filter_oil_codes || '',
+                    diesel: metaRow?.filter_diesel_codes || '',
+                    air: metaRow?.filter_air_codes || ''
+                };
+                
+                // If no metadata, extract from data with improved detection
+                if (!metaRow) {
+                    const oilSet = new Set(), dieselSet = new Set(), airSet = new Set();
+                    dataRows.forEach(row => {
+                        const fc = row.filter_code || '';
+                        const ft = (row.filter_type || '').toLowerCase();
+                        const wd = (row.work_details || '').toLowerCase();
+                        const pn = (row.part_name || '').toUpperCase();
+                        
+                        // Check filter_code column
+                        if (fc) {
+                            const codes = fc.split(';').map(c => c.trim()).filter(c => c);
+                            codes.forEach(code => {
+                                if (code.includes('P551352')) oilSet.add(code);
+                                else if (code.includes('P777639') || code.includes('P777638')) airSet.add(code);
+                                else if (code.includes('DONALDSON') || code === '927') dieselSet.add(code);
+                                else if (ft.includes('زيت') && !ft.includes('مازوت')) oilSet.add(code);
+                                else if (ft.includes('مازوت')) dieselSet.add(code);
+                                else if (ft.includes('هواء')) airSet.add(code);
+                            });
+                        }
+                        
+                        // Check part_name for known filter codes
+                        if (pn.includes('DONALDSON')) dieselSet.add('DONALDSON');
+                        if (pn.includes('927')) dieselSet.add('927');
+                        if (pn.includes('P551352')) oilSet.add('P551352');
+                        
+                        // Check work_details for filter codes
+                        if (wd.includes('p551352')) oilSet.add('P551352');
+                        if (wd.includes('p777639')) airSet.add('P777639');
+                        if (wd.includes('p777638')) airSet.add('P777638');
+                        if (wd.includes('donaldson')) dieselSet.add('DONALDSON');
+                        if (wd.includes('927') && wd.includes('مازوت')) dieselSet.add('927');
+                    });
+                    filterCodes.oil = [...oilSet].join(';');
+                    filterCodes.diesel = [...dieselSet].join(';');
+                    filterCodes.air = [...airSet].join(';');
+                }
+                
+                // Convert maintenance records
+                const maintenanceRecords = dataRows.map((row, idx) => {
+                    // For optimized format, use direct flags
+                    const useFlags = isOptimizedFormat && row.oil_change !== undefined;
+                    
+                    let checks;
+                    if (useFlags) {
+                        checks = {
+                            oil: row.oil_change === '1',
+                            filterOil: row.filter_oil === '1',
+                            filterDiesel: row.filter_diesel === '1',
+                            filterAir: row.filter_air === '1'
+                        };
+                    } else {
+                        // Fallback to text parsing
+                        const wd = (row.work_details || row.action || '').toLowerCase();
+                        const ft = (row.filter_type || '').toLowerCase();
+                        checks = {
+                            oil: wd.includes('غيار زيت') || wd.includes('changement huile'),
+                            filterOil: wd.includes('فلتر زيت') || ft.includes('زيت'),
+                            filterDiesel: wd.includes('فلتر مازوت') || ft.includes('مازوت'),
+                            filterAir: wd.includes('فلتر هواء') || ft.includes('هواء')
+                        };
+                    }
+                    
+                    // Build notes from multiple fields
+                    const noteParts = [];
+                    if (row.work_details) noteParts.push(row.work_details);
+                    if (row.notes && row.notes !== row.work_details) noteParts.push(row.notes);
+                    if (row.part_name) noteParts.push('قطعة: ' + row.part_name);
+                    if (row.oil_qty) noteParts.push('كمية: ' + row.oil_qty);
+                    
+                    return {
+                        id: 'M_IMP_' + Date.now() + '_' + idx,
+                        date: row.date || '',
+                        counter: parseInt(row.hours || row.reading_value || '0') || 0,
+                        checks: checks,
+                        notes: noteParts.join(' | ').substring(0, 300)
+                    };
+                }).filter(r => r.date && r.counter > 0);
+                
+                pendingImportData = {
+                    engineId: engineId,
+                    engineName: engineName,
+                    engineModel: engineModel,
+                    enginePower: enginePower,
+                    engineSerial: engineSerial,
+                    alertLimit: alertLimit,
+                    filters: {
+                        oil: filterCodes.oil.split(';').filter(x=>x).join(', '),
+                        diesel: filterCodes.diesel.split(';').filter(x=>x).join(', '),
+                        air: filterCodes.air.split(';').filter(x=>x).join(', ')
+                    },
+                    records: maintenanceRecords,
+                    totalRows: dataRows.length,
+                    isOptimized: isOptimizedFormat
+                };
+                
+                // Show preview
+                document.getElementById('import-preview').classList.remove('hidden');
+                
+                // Enhanced preview with model info if available
+                let previewHtml = `<div class="space-y-2">
+                    <p><strong>اسم المحرك:</strong> ${pendingImportData.engineName}</p>
+                    <p><strong>رقم المحرك:</strong> ${pendingImportData.engineId}</p>`;
+                
+                if (pendingImportData.engineModel) {
+                    previewHtml += `<p><strong>الموديل:</strong> ${pendingImportData.engineModel}</p>`;
+                }
+                if (pendingImportData.enginePower) {
+                    previewHtml += `<p><strong>القدرة:</strong> ${pendingImportData.enginePower}</p>`;
+                }
+                
+                previewHtml += `
+                    <hr class="my-2 border-slate-200">
+                    <p><strong>فلتر الزيت:</strong> ${pendingImportData.filters.oil || 'غير محدد'}</p>
+                    <p><strong>فلتر المازوت:</strong> ${pendingImportData.filters.diesel || 'غير محدد'}</p>
+                    <p><strong>فلتر الهواء:</strong> ${pendingImportData.filters.air || 'غير محدد'}</p>
+                    <hr class="my-2 border-slate-200">
+                    <p><strong>حد التنبيه:</strong> ${pendingImportData.alertLimit} ساعة</p>
+                    <p><strong>عدد سجلات الصيانة:</strong> ${pendingImportData.records.length} سجل</p>
+                    <p><strong>نطاق التواريخ:</strong> ${pendingImportData.records[0]?.date || '-'} إلى ${pendingImportData.records[pendingImportData.records.length - 1]?.date || '-'}</p>
+                `;
+                
+                // Stats summary
+                const oilCount = pendingImportData.records.filter(r => r.checks.oil).length;
+                const fOilCount = pendingImportData.records.filter(r => r.checks.filterOil).length;
+                const fDieselCount = pendingImportData.records.filter(r => r.checks.filterDiesel).length;
+                const fAirCount = pendingImportData.records.filter(r => r.checks.filterAir).length;
+                
+                previewHtml += `
+                    <hr class="my-2 border-slate-200">
+                    <p class="text-xs text-slate-500">
+                        <strong>إحصائيات:</strong> 
+                        غيار زيت: ${oilCount} | 
+                        فلتر زيت: ${fOilCount} | 
+                        فلتر مازوت: ${fDieselCount} | 
+                        فلتر هواء: ${fAirCount}
+                    </p>
+                </div>`;
+                
+                document.getElementById('import-preview-content').innerHTML = previewHtml;
+            };
+            reader.readAsText(file, 'UTF-8');
+        }
+        
+        function confirmCSVImport() {
+            if (!pendingImportData) return;
+            
+            // Check if engine already exists
+            let eng = engines.find(e => e.id === pendingImportData.engineId || e.name === pendingImportData.engineName);
+            
+            if (!eng) {
+                // Create new engine with all metadata from optimized CSV
+                eng = {
+                    id: 'E_' + pendingImportData.engineId.replace(/[^a-zA-Z0-9]/g, '_'),
+                    name: pendingImportData.engineName,
+                    alias: pendingImportData.engineName,
+                    serial: pendingImportData.engineSerial || pendingImportData.engineId,
+                    model: pendingImportData.engineModel || '',
+                    power: pendingImportData.enginePower || '',
+                    filters: {
+                        oil: pendingImportData.filters.oil || '',
+                        diesel: pendingImportData.filters.diesel || '',
+                        air: pendingImportData.filters.air || ''
+                    },
+                    alertLimit: pendingImportData.alertLimit || 250,
+                    createdAt: new Date().toISOString()
+                };
+                engines.push(eng);
+                maintenance[eng.id] = [];
+            } else {
+                // Update existing engine with new filter info if available
+                if (pendingImportData.filters.oil && !eng.filters.oil) {
+                    eng.filters.oil = pendingImportData.filters.oil;
+                }
+                if (pendingImportData.filters.diesel && !eng.filters.diesel) {
+                    eng.filters.diesel = pendingImportData.filters.diesel;
+                }
+                if (pendingImportData.filters.air && !eng.filters.air) {
+                    eng.filters.air = pendingImportData.filters.air;
+                }
+            }
+            
+            // Add maintenance records (avoid duplicates by date+counter)
+            const existingKeys = new Set((maintenance[eng.id] || []).map(r => r.date + '_' + r.counter));
+            
+            let addedCount = 0;
+            pendingImportData.records.forEach(rec => {
+                const key = rec.date + '_' + rec.counter;
+                if (!existingKeys.has(key)) {
+                    maintenance[eng.id].push(rec);
+                    existingKeys.add(key);
+                    addedCount++;
+                }
+            });
+            
+            // Save to localStorage + Firebase sync
+            saveDb();
+            
+            // Show result with more details
+            document.getElementById('import-preview').classList.add('hidden');
+            document.getElementById('import-result').classList.remove('hidden');
+            document.getElementById('import-result-text').innerHTML = `
+                تم استيراد <strong>${addedCount}</strong> سجل صيانة للمحرك "<strong>${eng.name}</strong>".<br>
+                <span class="text-sm text-slate-500">تم حفظ البيانات محليًا ومزامنتها مع Firebase.</span>
+            `;
+            
+            pendingImportData = null;
+            document.getElementById('csv-file-input').value = '';
+        }
+        
+        function cancelCSVImport() {
+            pendingImportData = null;
+            document.getElementById('import-preview').classList.add('hidden');
+            document.getElementById('csv-file-input').value = '';
+        }
+        
+        function exportBackup() {
+            const backup = {
+                version: 1,
+                exportedAt: new Date().toISOString(),
+                engines: engines,
+                maintenance: maintenance
+            };
+            const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `motors-backup-${new Date().toISOString().slice(0, 10)}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+        
+        function handleBackupFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (!Array.isArray(data.engines) || typeof data.maintenance !== 'object') {
+                        alert('ملف النسخة الاحتياطية غير صالح');
+                        return;
+                    }
+                    
+                    const existingEngineIds = new Set(engines.map(e => e.id));
+                    let addedEngines = 0;
+                    let addedRecords = 0;
+                    
+                    data.engines.forEach(incomingEngine => {
+                        if (!existingEngineIds.has(incomingEngine.id)) {
+                            engines.push(incomingEngine);
+                            existingEngineIds.add(incomingEngine.id);
+                            if (!maintenance[incomingEngine.id]) maintenance[incomingEngine.id] = [];
+                            addedEngines++;
+                        }
+                        
+                        const incomingRecs = data.maintenance[incomingEngine.id] || [];
+                        const existingKeys = new Set((maintenance[incomingEngine.id] || []).map(r => `${r.date}_${r.counter}_${r.notes || ''}`));
+                        
+                        incomingRecs.forEach(rec => {
+                            const key = `${rec.date}_${rec.counter}_${rec.notes || ''}`;
+                            if (!existingKeys.has(key)) {
+                                if (!maintenance[incomingEngine.id]) maintenance[incomingEngine.id] = [];
+                                maintenance[incomingEngine.id].push(rec);
+                                existingKeys.add(key);
+                                addedRecords++;
+                            }
+                        });
+                    });
+                    
+                    saveDb();
+                    renderDashboard(document.getElementById('search-engine').value);
+                    alert(`تم استيراد النسخة الاحتياطية بنجاح\nمحركات جديدة: ${addedEngines}\nسجلات جديدة: ${addedRecords}`);
+                    closeModal('backup-modal');
+                } catch (err) {
+                    alert('تعذر قراءة ملف النسخة الاحتياطية');
+                } finally {
+                    document.getElementById('backup-file-input').value = '';
+                }
+            };
+            reader.readAsText(file, 'UTF-8');
+        }
+
+        // --- 2. NAVIGATION & MODALS --- //
+        function navigateTo(viewId, engineId = null) {
+            // Hide all sub-views softly
+            document.querySelectorAll('.view-section').forEach(el => {
+                el.classList.add('opacity-0');
+                setTimeout(() => el.classList.add('hidden-view'), 150);
+            });
+            
+            setTimeout(() => {
+                // Show requested view
+                const view = document.getElementById(`view-${viewId}`);
+                view.classList.remove('hidden-view');
+                
+                // Allow CSS transition to kick in
+                setTimeout(() => view.classList.remove('opacity-0'), 10);
+                
+                if (viewId === 'dashboard') {
+                    document.getElementById('nav-add-btn').classList.remove('hidden');
+                    currentEngineId = null;
+                    renderDashboard();
+                } else if (viewId === 'engine-profile') {
+                    document.getElementById('nav-add-btn').classList.add('hidden');
+                    currentEngineId = engineId;
+                    renderEngineProfile();
+                }
+            }, 150);
+        }
+
+        function openModal(modalId) {
+            const modal = document.getElementById(modalId);
+            const content = document.getElementById(modalId + '-content');
+            
+            modal.classList.remove('hidden');
+            // Little delay for display:block to process before opacity CSS transition
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                
+                // Content animations based on screen size via Tailwind classes
+                content.classList.remove('translate-y-full', 'sm:scale-95');
+                content.classList.add('translate-y-0', 'sm:scale-100');
+            }, 10);
+
+            // Auto configuration for Maintenance modal (only for NEW records)
+            if(modalId === 'add-maintenance-modal' && !editingRecordId) {
+                // Set today's date
+                document.getElementById('maint-date').valueAsDate = new Date();
+                
+                // Recommend next counter by fetching max
+                let maxCounter = 0;
+                if(maintenance[currentEngineId] && maintenance[currentEngineId].length > 0) {
+                    maxCounter = Math.max(...maintenance[currentEngineId].map(r => r.counter || 0));
+                }
+                document.getElementById('maint-counter').value = maxCounter === 0 ? '' : maxCounter;
+                
+                // Reset checkboxes and text
+                ['oil', 'filter-oil', 'filter-diesel', 'filter-air'].forEach(id => {
+                    document.getElementById('maint-chk-' + id).checked = false;
+                });
+                document.getElementById('maint-notes').value = '';
+            }
+            
+            // Reset import CSV modal
+            if(modalId === 'import-csv-modal') {
+                document.getElementById('import-preview').classList.add('hidden');
+                document.getElementById('import-result').classList.add('hidden');
+                document.getElementById('csv-file-input').value = '';
+                pendingImportData = null;
+            }
+            if(modalId === 'backup-modal') {
+                document.getElementById('backup-file-input').value = '';
+            }
+        }
+
+        function closeModal(modalId) {
+            const modal = document.getElementById(modalId);
+            const content = document.getElementById(modalId + '-content');
+            
+            modal.classList.add('opacity-0');
+            content.classList.remove('translate-y-0', 'sm:scale-100');
+            content.classList.add('translate-y-full', 'sm:scale-95');
+            
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                if(modalId === 'add-engine-modal') {
+                    document.getElementById('add-engine-form').reset();
+                    editingEngineId = null;
+                    document.querySelector('#add-engine-modal h3').innerHTML = '<i class="fa-solid fa-gears ml-2 text-accent"></i>إضافة محرك جديد';
+                }
+                if(modalId === 'add-maintenance-modal') {
+                    document.getElementById('add-maintenance-form').reset();
+                    editingRecordId = null;
+                    document.querySelector('#add-maintenance-modal-content h3').innerHTML = '<i class="fa-solid fa-wrench ml-2 text-accent"></i>تسجيل صيانة جديدة';
+                }
+                if(modalId === 'backup-modal') {
+                    document.getElementById('backup-file-input').value = '';
+                }
+            }, 300);
+        }
+
+        // --- 3. DASHBOARD ALGORITHMS --- //
+        function renderDashboard(query = '') {
+            const grid = document.getElementById('engines-grid');
+            const placeholder = document.getElementById('no-engines');
+            grid.innerHTML = '';
+            
+            const lowQuery = query.toLowerCase().trim();
+            const filtered = engines.filter(e => 
+                e.name.toLowerCase().includes(lowQuery) || 
+                (e.serial && e.serial.toLowerCase().includes(lowQuery))
+            );
+
+            if(filtered.length === 0 && (!query)) {
+                grid.classList.add('hidden');
+                placeholder.classList.remove('hidden');
+            } else {
+                grid.classList.remove('hidden');
+                placeholder.classList.add('hidden');
+
+                filtered.forEach(engine => {
+                    // Check Smart Alerts logic
+                    let statusIcon = '';
+                    let recs = maintenance[engine.id] || [];
+                    let runHoursSinceOil = 0;
+                    
+                    if(engine.alertLimit && recs.length > 0) {
+                        // find highest counter overall
+                        const maxCounter = Math.max(...recs.map(r => r.counter));
+                        // find last oil change
+                        const oilChanges = recs.filter(r => r.checks.oil);
+                        if(oilChanges.length > 0) {
+                             const lastOilChangeCounter = Math.max(...oilChanges.map(r => r.counter));
+                             runHoursSinceOil = maxCounter - lastOilChangeCounter;
+                             
+                             if(runHoursSinceOil >= engine.alertLimit) {
+                                  // Critical Alert
+                                  statusIcon = `
+                                  <div class="absolute -top-2 -right-2 w-6 h-6 z-10">
+                                      <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                                      <span class="relative inline-flex rounded-full h-6 w-6 bg-red-500 text-white items-center justify-center text-xs shadow-md border-2 border-white"><i class="fa-solid fa-exclamation"></i></span>
+                                  </div>`;
+                             } else if (runHoursSinceOil >= engine.alertLimit * 0.85) {
+                                  // Warning Alert
+                                  statusIcon = `<div class="absolute -top-2 -right-2 w-5 h-5 z-10 rounded-full bg-amber-400 shadow mt-1 mr-1 border-2 border-white"></div>`;
+                             }
+                        }
+                    }
+
+                    const cardHtml = `
+                        <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 card-hover relative group flex flex-col h-full" data-engine-id="${engine.id}" draggable="${!query}" ondragstart="startEngineDrag(event, '${engine.id}')" ondragover="onEngineDragOver(event)" ondragleave="onEngineDragLeave(event)" ondrop="onEngineDrop(event, '${engine.id}')" ondragend="endEngineDrag(event)">
+                            ${statusIcon}
+                            <!-- Delete button -->
+                            <button onclick="event.stopPropagation(); deleteEngine('${engine.id}')" class="absolute top-2 left-2 w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-400 hover:text-red-500 hover:bg-red-50 hover:border-red-200 opacity-0 group-hover:opacity-100 transition-all z-10 flex items-center justify-center" title="حذف المحرك">
+                                <i class="fa-solid fa-trash-can text-sm"></i>
+                            </button>
+                            <div class="absolute top-2 right-2 w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-400 hover:text-slate-600 cursor-grab active:cursor-grabbing flex items-center justify-center" title="اسحب لإعادة الترتيب" onclick="event.stopPropagation();">
+                                <i class="fa-solid fa-grip-vertical text-sm"></i>
+                            </div>
+                            <div class="cursor-pointer" onclick="navigateTo('engine-profile', '${engine.id}')">
+                                <div class="flex items-start mb-5 pb-4 border-b border-slate-50">
+                                    <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-50 to-blue-100 text-primary flex items-center justify-center text-2xl shadow-inner group-hover:scale-110 transition-transform">
+                                        <i class="fa-solid fa-gears"></i>
+                                    </div>
+                                    <div class="mr-4 flex-1">
+                                        <h3 class="font-extrabold text-2xl text-primary line-clamp-1 mb-1">${engine.alias || engine.name || '---'}</h3>
+                                        <p class="font-bold text-base text-slate-800 line-clamp-1 mb-1">${engine.name}</p>
+                                        <p class="text-xs font-semibold text-slate-400 bg-slate-100 inline-block px-2 py-0.5 rounded" dir="ltr">${engine.serial || 'N/A'}</p>
+                                    </div>
+                                </div>
+                                
+                                <div class="mt-auto flex justify-between items-center text-sm">
+                                    <span class="text-slate-500 font-semibold flex items-center bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-100">
+                                        <i class="fa-solid fa-clipboard-check text-secondary ml-2"></i> ${recs.length} سجلات
+                                    </span>
+                                    <span class="text-primary font-bold opacity-0 group-hover:opacity-100 transition-opacity flex items-center">
+                                        التفاصيل <i class="fa-solid fa-arrow-left text-xs mr-1 relative right-0 group-hover:-right-1 transition-all"></i>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    grid.insertAdjacentHTML('beforeend', cardHtml);
+                });
+            }
+        }
+        
+        function startEngineDrag(event, engineId) {
+            if (document.getElementById('search-engine').value.trim()) return;
+            draggedEngineId = engineId;
+            event.dataTransfer.effectAllowed = 'move';
+            event.dataTransfer.setData('text/plain', engineId);
+            event.currentTarget.classList.add('engine-card-dragging');
+        }
+        
+        function onEngineDragOver(event) {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'move';
+            const target = event.currentTarget;
+            if (target && target.dataset.engineId !== draggedEngineId) {
+                target.classList.add('engine-card-drop-target');
+            }
+        }
+        
+        function onEngineDragLeave(event) {
+            event.currentTarget.classList.remove('engine-card-drop-target');
+        }
+        
+        function onEngineDrop(event, targetEngineId) {
+            event.preventDefault();
+            event.currentTarget.classList.remove('engine-card-drop-target');
+            if (!draggedEngineId || draggedEngineId === targetEngineId) return;
+            
+            const fromIndex = engines.findIndex(e => e.id === draggedEngineId);
+            const toIndex = engines.findIndex(e => e.id === targetEngineId);
+            if (fromIndex === -1 || toIndex === -1) return;
+            
+            const [moved] = engines.splice(fromIndex, 1);
+            engines.splice(toIndex, 0, moved);
+            saveDb();
+            renderDashboard(document.getElementById('search-engine').value);
+        }
+        
+        function endEngineDrag(event) {
+            event.currentTarget.classList.remove('engine-card-dragging');
+            document.querySelectorAll('.engine-card-drop-target').forEach(el => el.classList.remove('engine-card-drop-target'));
+            draggedEngineId = null;
+        }
+        
+        function deleteEngine(engineId) {
+            const eng = engines.find(e => e.id === engineId);
+            if (!eng) return;
+            
+            if(confirm(`هل أنت متأكد من حذف المحرك "${eng.name}" وجميع سجلات صيانته؟\n\nهذا الإجراء لا يمكن التراجع عنه!`)) {
+                engines = engines.filter(e => e.id !== engineId);
+                delete maintenance[engineId];
+                saveDb();
+                renderDashboard(document.getElementById('search-engine').value);
+            }
+        }
+
+        function filterEngines() {
+            renderDashboard(document.getElementById('search-engine').value);
+        }
+
+        function handleEngineSubmit(e) {
+            e.preventDefault();
+            
+            if (editingEngineId) {
+                // Update existing engine
+                const idx = engines.findIndex(x => x.id === editingEngineId);
+                if (idx !== -1) {
+                    engines[idx].name = document.getElementById('engine-name').value;
+                    engines[idx].alias = document.getElementById('engine-alias').value.trim();
+                    engines[idx].serial = document.getElementById('engine-serial').value;
+                    engines[idx].filters = {
+                        oil: document.getElementById('eng-filter-oil').value,
+                        diesel: document.getElementById('eng-filter-diesel').value,
+                        air: document.getElementById('eng-filter-air').value
+                    };
+                    engines[idx].alertLimit = parseInt(document.getElementById('eng-alert-limit').value) || null;
+                }
+                editingEngineId = null;
+                saveDb();
+                closeModal('add-engine-modal');
+                renderEngineProfile();
+            } else {
+                // Add new engine
+                const eng = {
+                    id: 'E_' + Date.now(),
+                    name: document.getElementById('engine-name').value,
+                    alias: document.getElementById('engine-alias').value.trim(),
+                    serial: document.getElementById('engine-serial').value,
+                    filters: {
+                        oil: document.getElementById('eng-filter-oil').value,
+                        diesel: document.getElementById('eng-filter-diesel').value,
+                        air: document.getElementById('eng-filter-air').value
+                    },
+                    alertLimit: parseInt(document.getElementById('eng-alert-limit').value) || null,
+                    createdAt: new Date().toISOString()
+                };
+                
+                engines.push(eng);
+                maintenance[eng.id] = [];
+                saveDb();
+                closeModal('add-engine-modal');
+                renderDashboard(document.getElementById('search-engine').value);
+            }
+        }
+
+        // --- 4. ENGINE PROFILE ALGORITHMS --- //
+        function renderEngineProfile() {
+            const eng = engines.find(x => x.id === currentEngineId);
+            if(!eng) return navigateTo('dashboard');
+
+            // Set Texts
+            document.getElementById('profile-engine-name').innerText = eng.name;
+            document.getElementById('profile-engine-alias').innerText = eng.alias || eng.name || '---';
+            document.getElementById('profile-engine-serial').innerText = eng.serial || 'لا يوجد';
+            document.getElementById('profile-filter-oil').innerText = eng.filters.oil || '---';
+            document.getElementById('profile-filter-diesel').innerText = eng.filters.diesel || '---';
+            document.getElementById('profile-filter-air').innerText = eng.filters.air || '---';
+
+            renderMaintenanceLog();
+            evaluateSmartAlerts(eng);
+        }
+
+        function evaluateSmartAlerts(engine) {
+            const banner = document.getElementById('smart-alert-banner');
+            banner.classList.add('hidden');
+            if(!engine.alertLimit) return;
+            
+            const recs = maintenance[engine.id] || [];
+            if(recs.length === 0) return;
+            
+            const maxCounter = Math.max(...recs.map(r => r.counter));
+            const oilRecs = recs.filter(r => r.checks.oil);
+            
+            if(oilRecs.length > 0) {
+                 const lastOilCounter = Math.max(...oilRecs.map(r => r.counter));
+                 const diff = maxCounter - lastOilCounter;
+                 
+                 if(diff >= engine.alertLimit) {
+                     banner.classList.remove('hidden');
+                     document.getElementById('smart-alert-text').innerText = 
+                        `لقد تم استهلاك ${diff} (H/Km) منذ آخر تغيير للزيت. الحد الأقصى للمحرك هو ${engine.alertLimit} (H/Km).`;
+                 }
+            }
+        }
+
+        function renderMaintenanceLog() {
+            const tbody = document.getElementById('maintenance-table-body');
+            const noData = document.getElementById('no-maintenance');
+            const sortAsc = document.getElementById('sort-order').value === 'asc';
+            
+            tbody.innerHTML = '';
+            let recs = [...(maintenance[currentEngineId] || [])];
+            
+            if(recs.length === 0) {
+                tbody.parentElement.parentElement.classList.add('hidden'); // Hide responsive outer div
+                noData.classList.remove('hidden');
+                return;
+            }
+            
+            tbody.parentElement.parentElement.classList.remove('hidden');
+            noData.classList.add('hidden');
+
+            recs.sort((a, b) => {
+                const dA = new Date(a.date).getTime();
+                const dB = new Date(b.date).getTime();
+                if(dA === dB) return sortAsc ? a.counter - b.counter : b.counter - a.counter;
+                return sortAsc ? dA - dB : dB - dA;
+            });
+
+            // Get previous row logic strictly for mathematical reference
+            recs.forEach((rec, idx) => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50 transition-colors bg-white';
+                
+                // SVG checks
+                const yes = '<div class="mx-auto w-6 h-6 rounded-full bg-green-100 text-green-600 flex items-center justify-center"><i class="fa-solid fa-check text-xs"></i></div>';
+                const no = '<div class="mx-auto w-6 h-6 text-slate-200 flex items-center justify-center"><i class="fa-solid fa-minus"></i></div>';
+
+                // Handle optional counter
+                const counterDisplay = rec.counter ? rec.counter.toLocaleString() : '<span class="text-slate-300">-</span>';
+
+                tr.innerHTML = `
+                    <td class="p-4 font-bold text-slate-800 whitespace-nowrap" dir="ltr">${rec.date}</td>
+                    <td class="p-4 border-r border-slate-100 align-middle">${rec.checks.oil ? yes : no}</td>
+                    <td class="p-4 border-r border-slate-100 align-middle">${rec.checks.filterOil ? yes : no}</td>
+                    <td class="p-4 border-r border-slate-100 align-middle">${rec.checks.filterDiesel ? yes : no}</td>
+                    <td class="p-4 border-r border-slate-100 align-middle">${rec.checks.filterAir ? yes : no}</td>
+                    <td class="p-4 font-bold text-primary text-left border-r border-slate-100 bg-slate-50/50 align-middle" dir="ltr">
+                        ${counterDisplay}
+                    </td>
+                    <td class="p-4 text-sm tracking-wide text-slate-600 border-r border-slate-100 align-middle truncate max-w-[200px]" title="${rec.notes || ''}">
+                        ${rec.notes || '<span class="text-slate-300">-</span>'}
+                    </td>
+                    <td class="p-4 text-center border-r border-slate-100 print-hide align-middle">
+                        <div class="flex justify-center gap-1">
+                            <button onclick="editRecord('${rec.id}')" class="text-slate-400 hover:text-blue-500 hover:bg-blue-50 w-8 h-8 rounded-lg transition-colors">
+                                <i class="fa-solid fa-pen"></i>
+                            </button>
+                            <button onclick="deleteRecord('${rec.id}')" class="text-slate-400 hover:text-red-500 hover:bg-red-50 w-8 h-8 rounded-lg transition-colors">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function handleMaintenanceSubmit(e) {
+            e.preventDefault();
+            const counterVal = document.getElementById('maint-counter').value;
+            const rec = {
+                id: editingRecordId || ('M_' + Date.now()),
+                date: document.getElementById('maint-date').value,
+                counter: counterVal ? parseInt(counterVal) : 0,
+                checks: {
+                    oil: document.getElementById('maint-chk-oil').checked,
+                    filterOil: document.getElementById('maint-chk-filter-oil').checked,
+                    filterDiesel: document.getElementById('maint-chk-filter-diesel').checked,
+                    filterAir: document.getElementById('maint-chk-filter-air').checked
+                },
+                notes: document.getElementById('maint-notes').value.trim()
+            };
+            
+            if (editingRecordId) {
+                // Update existing record
+                const idx = maintenance[currentEngineId].findIndex(r => r.id === editingRecordId);
+                if (idx !== -1) {
+                    maintenance[currentEngineId][idx] = rec;
+                }
+                editingRecordId = null;
+            } else {
+                // Add new record
+                maintenance[currentEngineId].push(rec);
+            }
+            
+            saveDb();
+            closeModal('add-maintenance-modal');
+            renderEngineProfile(); // Auto-refreshes data & alerts
+        }
+        
+        let editingRecordId = null;
+        
+        function editRecord(recId) {
+            const rec = maintenance[currentEngineId].find(r => r.id === recId);
+            if (!rec) return;
+            
+            editingRecordId = recId;
+            
+            // Fill form with existing data
+            document.getElementById('maint-date').value = rec.date;
+            document.getElementById('maint-counter').value = rec.counter || '';
+            document.getElementById('maint-chk-oil').checked = rec.checks.oil;
+            document.getElementById('maint-chk-filter-oil').checked = rec.checks.filterOil;
+            document.getElementById('maint-chk-filter-diesel').checked = rec.checks.filterDiesel;
+            document.getElementById('maint-chk-filter-air').checked = rec.checks.filterAir;
+            document.getElementById('maint-notes').value = rec.notes || '';
+            
+            // Change modal title
+            openModal('add-maintenance-modal');
+            document.querySelector('#add-maintenance-modal-content h3').innerHTML = 
+                '<i class="fa-solid fa-pen ml-2 text-accent"></i>تعديل سجل الصيانة';
+        }
+
+        function deleteRecord(recId) {
+            if(confirm('هل أنت متأكد من حذف هذا السجل بشكل نهائي؟')) {
+                maintenance[currentEngineId] = maintenance[currentEngineId].filter(r => r.id !== recId);
+                saveDb();
+                renderEngineProfile();
+            }
+        }
+        
+        let editingEngineId = null;
+        
+        function editEngine() {
+            const eng = engines.find(x => x.id === currentEngineId);
+            if (!eng) return;
+            
+            editingEngineId = currentEngineId;
+            
+            // Fill form with existing data
+            document.getElementById('engine-name').value = eng.name;
+            document.getElementById('engine-alias').value = eng.alias || '';
+            document.getElementById('engine-serial').value = eng.serial || '';
+            document.getElementById('eng-filter-oil').value = eng.filters?.oil || '';
+            document.getElementById('eng-filter-diesel').value = eng.filters?.diesel || '';
+            document.getElementById('eng-filter-air').value = eng.filters?.air || '';
+            document.getElementById('eng-alert-limit').value = eng.alertLimit || '';
+            
+            // Change modal title
+            openModal('add-engine-modal');
+            document.querySelector('#add-engine-modal h3').innerHTML = 
+                '<i class="fa-solid fa-pen ml-2 text-accent"></i>تعديل معلومات المحرك';
+        }
+
+        // --- 5. PDF EXPORTING --- //
+        function exportToPDF() {
+            const eng = engines.find(x => x.id === currentEngineId);
+            const recs = maintenance[currentEngineId] || [];
+            
+            if (recs.length === 0) {
+                alert('لا توجد سجلات صيانة لتصديرها');
+                return;
+            }
+            
+            // Sort records by date
+            const sortedRecs = [...recs].sort((a, b) => new Date(a.date) - new Date(b.date));
+            
+            // Records per page
+            const RECORDS_PER_PAGE = 15;
+            const totalPages = Math.ceil(sortedRecs.length / RECORDS_PER_PAGE);
+            
+            // Build HTML content
+            let htmlContent = '';
+            
+            for (let pageNum = 0; pageNum < totalPages; pageNum++) {
+                const pageRecs = sortedRecs.slice(pageNum * RECORDS_PER_PAGE, (pageNum + 1) * RECORDS_PER_PAGE);
+                const pageBreak = pageNum > 0 ? 'style="page-break-before: always;"' : '';
+                
+                htmlContent += `
+                <div ${pageBreak}>
+                    <div style="text-align: center; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 2px solid #1e3a8a;">
+                        <h1 style="color: #1e3a8a; font-weight: bold; font-size: 20px; margin: 0;">سجل الصيانة الدورية</h1>
+                        <h2 style="color: #333; font-size: 16px; margin: 5px 0;">المحرك: ${eng.name}</h2>
+                        <p style="color: #666; font-size: 12px; margin: 0;">الرقم التسلسلي: ${eng.serial || 'غير محدد'} | صفحة ${pageNum + 1} من ${totalPages}</p>
+                    </div>
+                    
+                    <table style="width: 100%; border-collapse: collapse; font-size: 11px;">
+                        <thead>
+                            <tr style="background: #1e3a8a; color: white;">
+                                <th style="padding: 8px 4px; border: 1px solid #ccc; text-align: center; width: 4%;">#</th>
+                                <th style="padding: 8px 4px; border: 1px solid #ccc; text-align: center; width: 10%;">التاريخ</th>
+                                <th style="padding: 8px 4px; border: 1px solid #ccc; text-align: center; width: 8%;">العداد</th>
+                                <th style="padding: 8px 4px; border: 1px solid #ccc; text-align: center; width: 6%;">الزيت</th>
+                                <th style="padding: 8px 4px; border: 1px solid #ccc; text-align: center; width: 8%;">فلتر زيت</th>
+                                <th style="padding: 8px 4px; border: 1px solid #ccc; text-align: center; width: 9%;">فلتر مازوت</th>
+                                <th style="padding: 8px 4px; border: 1px solid #ccc; text-align: center; width: 8%;">فلتر هواء</th>
+                                <th style="padding: 8px 4px; border: 1px solid #ccc; text-align: center; width: 47%;">الملاحظات</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${pageRecs.map((rec, idx) => {
+                                const globalIdx = pageNum * RECORDS_PER_PAGE + idx + 1;
+                                const rowBg = idx % 2 === 0 ? '#ffffff' : '#f8fafc';
+                                const notesText = (rec.notes || '-').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                                return `
+                                    <tr style="background: ${rowBg};">
+                                        <td style="padding: 6px 4px; border: 1px solid #e2e8f0; text-align: center; font-weight: bold; color: #64748b;">${globalIdx}</td>
+                                        <td style="padding: 6px 4px; border: 1px solid #e2e8f0; text-align: center;">${rec.date || '-'}</td>
+                                        <td style="padding: 6px 4px; border: 1px solid #e2e8f0; text-align: center; font-weight: bold;">${rec.counter || '-'}</td>
+                                        <td style="padding: 6px 4px; border: 1px solid #e2e8f0; text-align: center;">${rec.checks?.oil ? '✓' : '-'}</td>
+                                        <td style="padding: 6px 4px; border: 1px solid #e2e8f0; text-align: center;">${rec.checks?.filterOil ? '✓' : '-'}</td>
+                                        <td style="padding: 6px 4px; border: 1px solid #e2e8f0; text-align: center;">${rec.checks?.filterDiesel ? '✓' : '-'}</td>
+                                        <td style="padding: 6px 4px; border: 1px solid #e2e8f0; text-align: center;">${rec.checks?.filterAir ? '✓' : '-'}</td>
+                                        <td style="padding: 6px 4px; border: 1px solid #e2e8f0; text-align: right; font-size: 10px; line-height: 1.5;">${notesText}</td>
+                                    </tr>
+                                `;
+                            }).join('')}
+                        </tbody>
+                    </table>
+                    
+                    <div style="margin-top: 15px; padding-top: 10px; border-top: 1px solid #e2e8f0; font-size: 10px; color: #64748b; display: flex; justify-content: space-between;">
+                        <span>فلتر الزيت: ${eng.filters?.oil || '-'} | فلتر المازوت: ${eng.filters?.diesel || '-'} | فلتر الهواء: ${eng.filters?.air || '-'}</span>
+                        <span>تاريخ التصدير: ${new Date().toLocaleDateString('ar-EG')}</span>
+                    </div>
+                </div>
+                `;
+            }
+            
+            // Create container
+            const pdfContainer = document.createElement('div');
+            pdfContainer.id = 'pdf-export-container';
+            pdfContainer.style.cssText = 'font-family: Cairo, sans-serif; direction: rtl; width: 1050px; padding: 20px; background: white;';
+            pdfContainer.innerHTML = htmlContent;
+            
+            document.body.appendChild(pdfContainer);
+            
+            const opt = {
+                margin: 10,
+                filename: `تقرير-صيانة-${eng.name.replace(/\s+/g,'-')}.pdf`,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2, useCORS: true, scrollY: 0 },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
+                pagebreak: { mode: 'css' }
+            };
+
+            html2pdf().set(opt).from(pdfContainer).save().then(() => {
+                document.body.removeChild(pdfContainer);
+            }).catch(err => {
+                console.error('PDF Export Error:', err);
+                if(document.getElementById('pdf-export-container')) {
+                    document.body.removeChild(pdfContainer);
+                }
+                alert('حدث خطأ أثناء تصدير PDF');
+            });
+        }
+
+        // --- INIT --- //
+        window.addEventListener('DOMContentLoaded', () => {
+            // Check if user has no data yet, to pre-select something or just start clean
+            navigateTo('dashboard');
+        });
+
+    </script>
+
+    <!-- PWA Back Button -->
+    <a href="index.html" style="position:fixed;bottom:100px;left:20px;opacity:0.85;background-color:#2196F3;color:white;width:50px;height:50px;border-radius:50%;display:flex;align-items:center;justify-content:center;text-decoration:none;box-shadow:0 4px 6px rgba(0,0,0,0.3);z-index:9999;font-size:24px;" aria-label="العودة للقائمة الرئيسية">
+        🏠
+    </a>
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('./sw.js');
+        }
+    </script>
+
+    <!-- FIREBASE SYNC SCRIPT -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyD3Rl860kMpvjlWW7P0I90xjFzOTbITX1g",
+            authDomain: "attendance-app-51fac.firebaseapp.com",
+            projectId: "attendance-app-51fac",
+            storageBucket: "attendance-app-51fac.firebasestorage.app",
+            messagingSenderId: "387369047738",
+            appId: "1:387369047738:web:bbd6d461916518c8289483",
+            measurementId: "G-WTRSF77H3R"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        
+        let isLocalUpdate = false;
+        let lastSyncAlertAt = 0;
+        
+        window.notifyFirebaseSyncError = (error) => {
+            window.setSyncStatus?.('error', 'فشل المزامنة');
+            const now = Date.now();
+            if (now - lastSyncAlertAt < 4000) return; // prevent alert spam
+            lastSyncAlertAt = now;
+            
+            const code = error?.code || '';
+            let reason = 'تحقق من الاتصال بالإنترنت وإعدادات Firebase.';
+            
+            if (code.includes('permission-denied')) {
+                reason = 'لا توجد صلاحية كتابة في Firestore (permission-denied).';
+            } else if (code.includes('unavailable')) {
+                reason = 'الخدمة غير متاحة حالياً أو الاتصال بالإنترنت ضعيف.';
+            } else if (code.includes('unauthenticated')) {
+                reason = 'المستخدم غير مصادق عليه للوصول إلى Firebase.';
+            }
+            
+            alert(`تعذرت مزامنة البيانات مع Firebase.\n${reason}`);
+        };
+
+        window.saveToFirebase = async (enginesData, maintenanceData) => {
+            isLocalUpdate = true; // prevent circular update
+            try {
+                await setDoc(doc(db, "motores", "data"), {
+                    engines: enginesData,
+                    maintenance: maintenanceData
+                });
+                window.setSyncStatus?.('ok', 'تمت المزامنة');
+            } catch (e) {
+                console.error("Firebase Sync Error", e);
+                isLocalUpdate = false; // do not block future remote updates on failed write
+                window.notifyFirebaseSyncError(e);
+            }
+        };
+
+        // Listen for changes
+        onSnapshot(doc(db, "motores", "data"), (docSnap) => {
+            if (docSnap.exists() && !isLocalUpdate) {
+                const data = docSnap.data();
+                if (data.engines) {
+                    engines = data.engines; // These are global variables in MOTORES
+                    maintenance = data.maintenance || {};
+                    // Save back to local storage
+                    localStorage.setItem('mot_engines_v1', JSON.stringify(engines));
+                    localStorage.setItem('mot_maints_v1', JSON.stringify(maintenance));
+                    
+                    // Re-render based on current view
+                    const viewDashboard = document.getElementById('view-dashboard');
+                    const viewProfile = document.getElementById('view-engine-profile');
+                    
+                    if (viewDashboard && !viewDashboard.classList.contains('hidden-view')) {
+                        renderDashboard(document.getElementById('search-engine')?.value || '');
+                    }
+                    if (viewProfile && !viewProfile.classList.contains('hidden-view') && currentEngineId) {
+                        renderEngineProfile();
+                    }
+                    window.setSyncStatus?.('ok', 'متصل ومزامن');
+                }
+            }
+            if(isLocalUpdate) isLocalUpdate = false; // reset flag
+        }, (error) => {
+            console.error("Firebase Realtime Listener Error", error);
+            window.notifyFirebaseSyncError(error);
+        });
+        
+        window.setSyncStatus?.('ok', 'Firebase جاهز');
+    </script>
+</body>
+
+</html>
